@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
   observer = null
 })
 
-const compact = computed(() => cellSize.value < 64)
+const compact = computed(() => cellSize.value < 56)
 
 const plugText = computed(() => `Plug in ${status.value.deviceName ?? 'your keyboard'}…`)
 </script>

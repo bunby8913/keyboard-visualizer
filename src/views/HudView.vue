@@ -163,7 +163,7 @@ async function startResize(): Promise<void> {
 }
 
 .hud-layer {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text);
   font-weight: 600;
   white-space: nowrap;
@@ -197,19 +197,6 @@ async function startResize(): Promise<void> {
 
 .hud-grid-stage :deep(.keycap) {
   border-radius: 9px;
-}
-
-.hud-grid-stage :deep(.keycap .lbl) {
-  font-size: clamp(6px, 5.5cqw, 11px);
-}
-
-.hud-grid-stage :deep(.keycap .sub) {
-  font-size: clamp(4px, 4cqw, 8px);
-}
-
-.hud-grid-stage :deep(.keycap .kc-icon svg) {
-  width: clamp(7px, 5.5cqw, 11px);
-  height: clamp(7px, 5.5cqw, 11px);
 }
 
 .hud-grip {

@@ -87,6 +87,8 @@ const ariaLabel = computed(() => {
 })
 
 const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
+
+const displayLabel = computed(() => (props.description?.label ?? '—').replace(/([+/])/g, '$1\u200b'))
 </script>
 
 <template>
@@ -114,7 +116,7 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
       <span v-if="showIcon" class="kc-icon" :class="iconNeedsRoom ? 'kc-icon-whenroom' : ''" aria-hidden="true">
         <component :is="icon" />
       </span>
-      <span class="lbl">{{ description?.label ?? '—' }}</span>
+      <span class="lbl">{{ displayLabel }}</span>
       <span v-if="!compact && description?.sub" class="sub">{{ description.sub }}</span>
     </span>
     <span v-if="coord && size === 'lg' && !compact" class="xy">{{ coord }}</span>
@@ -133,14 +135,6 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
   container-type: inline-size;
 }
 
-.keycap > .t {
-  position: static;
-  grid-row: 1;
-  grid-column: 1;
-  justify-self: start;
-  padding: 6px 0 0 8px;
-}
-
 .kc-body {
   grid-row: 2;
   grid-column: 1;
@@ -155,12 +149,42 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
   padding: 0 3px;
 }
 
+.keycap .lbl {
+  font-size: clamp(15px, 26cqi, 24px);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
+}
+
+.keycap .sub {
+  font-size: clamp(11px, 11cqi, 14px);
+}
+
+.keycap > .t {
+  position: static;
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: start;
+  padding: 6px 0 0 8px;
+  font-size: clamp(10px, 9cqi, 12px);
+}
+
 .keycap > .xy {
   position: static;
   grid-row: 3;
   grid-column: 1;
   justify-self: end;
   padding: 0 8px 5px 0;
+  font-size: clamp(10px, 9cqi, 12px);
+}
+
+.kc-icon svg {
+  width: clamp(14px, 18cqi, 24px);
+  height: clamp(14px, 18cqi, 24px);
 }
 
 @container (width < 84px) {
@@ -171,7 +195,14 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
 }
 
 .k-compact .lbl {
-  font-size: 11px;
+  font-size: clamp(13px, 31cqi, 22px);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
 }
 
 .k-compact .sub,
@@ -181,7 +212,7 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
 }
 
 .k-compact .kc-body {
-  padding: 0 2px;
+  padding: 4px 2px;
 }
 
 .mod-dot {

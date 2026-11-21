@@ -51,10 +51,10 @@ fn create_hud(
 fn hud_geometry(rows: u8, cols: u8) -> (f64, f64, f64, f64) {
     let rows = u32::from(rows);
     let cols = u32::from(cols);
-    let width = f64::from(cols * 46 + cols.saturating_sub(1) * 6 + 16);
-    let height = f64::from(rows * 46 + rows.saturating_sub(1) * 6 + 16 + 26);
-    let min_width = f64::from(cols * 30);
-    let min_height = f64::from(rows * 30 + 42);
+    let width = f64::from(cols * 54 + cols.saturating_sub(1) * 6 + 16);
+    let height = f64::from(rows * 54 + rows.saturating_sub(1) * 6 + 16 + 26);
+    let min_width = f64::from(cols * 36);
+    let min_height = f64::from(rows * 36 + 42);
     (width, height, min_width, min_height)
 }
 
@@ -121,7 +121,8 @@ pub fn run() {
         .setup(|app| {
             app.manage(HudFit::default());
 
-            create_hud(app.handle(), 260.0, 300.0, 180.0, 200.0, true)?;
+            let (width, height, min_width, min_height) = hud_geometry(4, 4);
+            create_hud(app.handle(), width, height, min_width, min_height, true)?;
 
             app.manage(device::worker::start(app.handle().clone()));
 
@@ -199,7 +200,7 @@ mod tests {
 
     #[test]
     fn hud_geometry_matches_cell_layout() {
-        assert_eq!(hud_geometry(4, 12), (634.0, 244.0, 360.0, 162.0));
-        assert_eq!(hud_geometry(4, 4), (218.0, 244.0, 120.0, 162.0));
+        assert_eq!(hud_geometry(4, 12), (730.0, 276.0, 432.0, 186.0));
+        assert_eq!(hud_geometry(4, 4), (250.0, 276.0, 144.0, 186.0));
     }
 }

@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
   observer = null
 })
 
-const compact = computed(() => cellSize.value < 64)
+const compact = computed(() => cellSize.value < 56)
 
 const narrowRail = computed(() => (snapshot.value?.cols ?? 4) > 6)
 
