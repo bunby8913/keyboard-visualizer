@@ -1,0 +1,34 @@
+From 0d9b7f4c2b6b6e2a7d8f9c0a1b2c3d4e5f6a7b8c Mon Sep 17 00:00:00 2001
+From: padlet firmware build <noreply@example.invalid>
+Date: Sat, 21 Nov 2026 00:00:00 +0000
+Subject: [PATCH] lib/python/qmk/math.py: support Python >= 3.12
+
+This 2023-era tree parses info.json values with ast.Num / node.n, which
+were removed in Python 3.12. The qmkfm/qmk_cli image now ships Python
+3.14, so the QMK build tools fail with:
+
+    AttributeError: module 'ast' has no attribute 'Num'
+
+Use ast.Constant / node.value instead. This only affects numeric literals
+that the build tooling reads from info.json; behaviour is unchanged.
+---
+ lib/python/qmk/math.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/lib/python/qmk/math.py b/lib/python/qmk/math.py
+index 88dc4a30..09e64613 100644
+--- a/lib/python/qmk/math.py
++++ b/lib/python/qmk/math.py
+@@ -23,8 +23,8 @@ def compute(expr):
+ 
+ 
+ def _eval(node):
+-    if isinstance(node, ast.Num):  # <number>
+-        return node.n
++    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, complex)):  # <number>
++        return node.value
+     elif isinstance(node, ast.BinOp):  # <left> <operator> <right>
+         return operators[type(node.op)](_eval(node.left), _eval(node.right))
+     elif isinstance(node, ast.UnaryOp):  # <operator> <operand> e.g., -1
+-- 
+2.43.0

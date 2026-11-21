@@ -20,7 +20,9 @@ const isNodeTestEnv = typeof window === 'undefined'
 const MOCK_QUERY = isNodeTestEnv ? null : new URLSearchParams(window.location.search).get('mock')
 const MOCK_STATE: 'searching' | 'permissionDenied' | 'error' | null =
   MOCK_QUERY === 'searching' || MOCK_QUERY === 'permissionDenied' || MOCK_QUERY === 'error' ? MOCK_QUERY : null
-const MOCK_BOARD: 'kowgary16' | 'minipeg48' = MOCK_QUERY === 'minipeg48' ? 'minipeg48' : 'kowgary16'
+const MOCK_BOARD: 'kowgary16' | 'minipeg48' =
+  MOCK_QUERY === 'minipeg48' || MOCK_QUERY === 'padletfw' ? 'minipeg48' : 'kowgary16'
+const PADLET_FW = MOCK_QUERY === 'padletfw'
 const SWITCH_MODE = MOCK_QUERY === 'switch'
 
 let snapshot: Snapshot = MOCK_BOARD === 'minipeg48' ? minipegSnapshot() : fixtureSnapshot()
@@ -29,16 +31,19 @@ let status: DeviceStatus = {
   state: 'connected',
   deviceName: snapshot.name,
   hidPath: '/dev/hidraw4',
-  unlocked: false,
+  unlocked: PADLET_FW,
+  padletFirmware: PADLET_FW,
   message: null,
 }
+let disconnected = false
 
 if (MOCK_STATE) {
   status = {
     state: MOCK_STATE,
     deviceName: snapshot.name,
     hidPath: MOCK_STATE === 'searching' ? null : '/dev/hidraw4',
-    unlocked: false,
+    unlocked: PADLET_FW,
+    padletFirmware: PADLET_FW,
     message:
       MOCK_STATE === 'permissionDenied'
         ? 'Permission denied opening /dev/hidraw4'
@@ -47,7 +52,12 @@ if (MOCK_STATE) {
           : null,
   }
 }
-let layerState: LayerState = { active: 0, layerMask: 1, defaultLayer: 0, source: 'simulated' }
+let layerState: LayerState = {
+  active: 0,
+  layerMask: 1,
+  defaultLayer: 0,
+  source: PADLET_FW ? 'firmware' : 'simulated',
+}
 
 const listeners = new Map<string, Set<Listener>>()
 
@@ -320,7 +330,7 @@ export const mock = {
   },
   getSnapshot(): Snapshot | null {
     startDemoTimers()
-    return MOCK_STATE ? null : snapshot
+    return MOCK_STATE || disconnected ? null : snapshot
   },
   refreshSnapshot(): Snapshot {
     startDemoTimers()
@@ -366,6 +376,21 @@ export const mock = {
   },
   setHudVisible(_visible: boolean): void {
     void _visible
+  },
+  rebootBootloader(): { backupPath: string } {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const backupPath = `~/.local/share/padlet/backups/${snapshot.name.toLowerCase()}-${stamp}.vil`
+    disconnected = true
+    status = {
+      state: 'searching',
+      deviceName: snapshot.name,
+      hidPath: null,
+      unlocked: false,
+      padletFirmware: status.padletFirmware,
+      message: null,
+    }
+    emit('device://status', status)
+    return { backupPath }
   },
   onStatus(handler: (payload: DeviceStatus) => void): () => void {
     return subscribeTyped('device://status', handler)

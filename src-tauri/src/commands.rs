@@ -5,7 +5,8 @@ use tauri::{AppHandle, Manager, State};
 use crate::device::worker::{Request, WorkerHandle};
 use crate::keycode;
 use crate::model::{
-    Action, ApplyReport, Change, DeviceStatus, KeyEntry, KeycodeInfo, LayerState, Profile, Snapshot,
+    Action, ApplyReport, Change, DeviceStatus, KeyEntry, KeycodeInfo, LayerState, Profile,
+    RebootReport, Snapshot,
 };
 
 #[tauri::command]
@@ -76,6 +77,11 @@ pub async fn import_vil(
             reply,
         })
         .await
+}
+
+#[tauri::command]
+pub async fn reboot_bootloader(worker: State<'_, WorkerHandle>) -> Result<RebootReport, String> {
+    worker.ask(Request::RebootBootloader).await?
 }
 
 #[tauri::command]

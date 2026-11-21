@@ -19,6 +19,7 @@ pub(crate) struct MockDevice {
     pub unlock_in_progress: bool,
     pub unlock_keys: Vec<(u8, u8)>,
     pub matrix_rows: Vec<u16>,
+    pub padlet_layer: Option<(u32, u32)>,
     pub requests: Vec<[u8; REPORT_LEN]>,
 }
 
@@ -78,6 +79,7 @@ impl MockDevice {
             unlock_in_progress: false,
             unlock_keys: vec![(0, 0), (3, 3)],
             matrix_rows: vec![0b0101, 0, 0b1000, 0],
+            padlet_layer: None,
             requests: Vec::new(),
         }
     }
@@ -122,6 +124,7 @@ impl MockDevice {
                     self.keymap[index] = u16::from_be_bytes([req[4], req[5]]);
                 }
             }
+            0x0B => {}
             0x0C => resp[1] = self.macro_count,
             0x0D => resp[1..3].copy_from_slice(&(self.macro_buffer.len() as u16).to_be_bytes()),
             0x0E => {
@@ -153,6 +156,23 @@ impl MockDevice {
                     } else {
                         value as u8
                     };
+                }
+            }
+            0x70 => {
+                resp = [0u8; REPORT_LEN];
+                if req[1] == 0x50 && req[2] == 0x01 {
+                    if let Some((layer_state, default_layer_state)) = self.padlet_layer {
+                        resp[0] = 0x70;
+                        resp[1] = 0x50;
+                        resp[2] = 0x01;
+                        resp[3] = 0x01;
+                        resp[4..8].copy_from_slice(&layer_state.to_le_bytes());
+                        resp[8..12].copy_from_slice(&default_layer_state.to_le_bytes());
+                    } else {
+                        resp[0] = 0xFF;
+                    }
+                } else {
+                    resp[0] = 0xFF;
                 }
             }
             0xFE => match req[1] {

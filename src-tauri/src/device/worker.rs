@@ -11,10 +11,10 @@ use tokio::sync::oneshot;
 
 use crate::apply::{self, PlanOp, RunOutcome};
 use crate::device::{hid, is_transport_error, read_snapshot};
-use crate::layer::LayerEngine;
+use crate::layer::{self, LayerEngine};
 use crate::model::{
     ApplyProgress, ApplyReport, Change, ConnectionState, DeviceStatus, LayerState, PressedKeys,
-    Profile, Snapshot, UnlockProgress,
+    Profile, RebootReport, Snapshot, UnlockProgress,
 };
 use crate::profile;
 use crate::vial::{UnlockStatus, VialClient};
@@ -53,6 +53,7 @@ pub enum Request {
         profile: Profile,
         reply: oneshot::Sender<Result<Profile, String>>,
     },
+    RebootBootloader(oneshot::Sender<Result<RebootReport, String>>),
 }
 
 pub struct WorkerHandle {
@@ -97,6 +98,7 @@ struct Connection {
     name: String,
     hid_path: String,
     unlocked: bool,
+    padlet_firmware: bool,
 }
 
 struct UnlockFlow {
@@ -118,6 +120,7 @@ struct Worker {
     next_heartbeat: Instant,
     last_keys: Vec<(u8, u8)>,
     last_layer: Option<LayerState>,
+    search_message: Option<String>,
 }
 
 fn searching_status() -> DeviceStatus {
@@ -126,7 +129,15 @@ fn searching_status() -> DeviceStatus {
         device_name: None,
         hid_path: None,
         unlocked: false,
+        padlet_firmware: false,
         message: None,
+    }
+}
+
+fn searching_with_message(message: Option<String>) -> DeviceStatus {
+    DeviceStatus {
+        message,
+        ..searching_status()
     }
 }
 
@@ -165,6 +176,7 @@ impl Worker {
             next_heartbeat: Instant::now(),
             last_keys: Vec::new(),
             last_layer: None,
+            search_message: None,
         }
     }
 
@@ -216,18 +228,23 @@ impl Worker {
                 device_name: Some(conn.name.clone()),
                 hid_path: Some(conn.hid_path.clone()),
                 unlocked,
+                padlet_firmware: conn.padlet_firmware,
                 message: None,
             },
             None => searching_status(),
         }
     }
 
-    fn emit_layer_state(&mut self) {
-        let state = self.engine.state();
+    fn emit_layer(&mut self, state: LayerState) {
         if self.last_layer != Some(state) {
             self.last_layer = Some(state);
             self.emit("device://layer", &state);
         }
+    }
+
+    fn emit_layer_state(&mut self) {
+        let state = self.engine.state();
+        self.emit_layer(state);
     }
 
     fn adopt_profile(&mut self) {
@@ -273,6 +290,10 @@ impl Worker {
     }
 
     fn disconnect(&mut self) {
+        self.disconnect_with_message(None);
+    }
+
+    fn disconnect_with_message(&mut self, message: Option<String>) {
         self.conn = None;
         self.profile = None;
         self.unlocking = None;
@@ -281,8 +302,9 @@ impl Worker {
         self.last_layer = None;
         self.next_search = Instant::now();
         self.next_heartbeat = Instant::now();
+        self.search_message = message.clone();
         self.emit("device://keys", &PressedKeys { keys: Vec::new() });
-        self.set_status(searching_status());
+        self.set_status(searching_with_message(message));
     }
 
     fn tick(&mut self) {
@@ -300,6 +322,7 @@ impl Worker {
                             device_name: None,
                             hid_path: None,
                             unlocked: false,
+                            padlet_firmware: false,
                             message: Some(error.to_string()),
                         });
                         return;
@@ -358,7 +381,7 @@ impl Worker {
                         keys: status.keys,
                     },
                 );
-                self.emit_layer_state();
+                self.emit_current_layer();
             }
             Err(error) => {
                 if is_transport_error(&error) {
@@ -376,7 +399,7 @@ impl Worker {
             return;
         }
         let Some(info) = hid::find_device(api) else {
-            self.set_status(searching_status());
+            self.set_status(searching_with_message(self.search_message.clone()));
             return;
         };
         let name = info
@@ -392,6 +415,7 @@ impl Worker {
                     device_name: Some(name),
                     hid_path: Some(path),
                     unlocked: false,
+                    padlet_firmware: false,
                     message: Some(message),
                 });
                 return;
@@ -402,6 +426,7 @@ impl Worker {
                     device_name: Some(name),
                     hid_path: Some(path),
                     unlocked: false,
+                    padlet_firmware: false,
                     message: Some(message),
                 });
                 return;
@@ -417,6 +442,7 @@ impl Worker {
                     device_name: Some(name),
                     hid_path: Some(path),
                     unlocked: false,
+                    padlet_firmware: false,
                     message: Some(error.to_string()),
                 });
                 return;
@@ -430,6 +456,21 @@ impl Worker {
                     device_name: Some(name),
                     hid_path: Some(path),
                     unlocked: false,
+                    padlet_firmware: false,
+                    message: Some(error.to_string()),
+                });
+                return;
+            }
+        };
+        let padlet_layer = match client.padlet_layer_state() {
+            Ok(layer) => layer,
+            Err(error) => {
+                self.set_status(DeviceStatus {
+                    state: ConnectionState::Error,
+                    device_name: Some(name),
+                    hid_path: Some(path),
+                    unlocked: false,
+                    padlet_firmware: false,
                     message: Some(error.to_string()),
                 });
                 return;
@@ -437,12 +478,14 @@ impl Worker {
         };
 
         let unlocked = unlock.unlocked;
+        let padlet_firmware = padlet_layer.is_some();
         self.conn = Some(Connection {
             client,
             snapshot,
             name,
             hid_path: path,
             unlocked,
+            padlet_firmware,
         });
         self.unlocking = None;
         self.engine.reset();
@@ -450,6 +493,7 @@ impl Worker {
         self.last_layer = None;
         self.next_matrix = now;
         self.next_heartbeat = now + HEARTBEAT_INTERVAL;
+        self.search_message = None;
         let status = self.connected_status(unlocked);
         self.set_status(status);
         if let Some(conn) = &self.conn {
@@ -457,11 +501,17 @@ impl Worker {
             crate::fit_hud(&self.app, conn.snapshot.rows, conn.snapshot.cols);
             let _ = apply::ensure_initial_backup(&self.dir, &conn.snapshot);
         }
-        self.emit_layer_state();
+        match padlet_layer {
+            Some((layer_mask, default_mask)) => {
+                self.emit_layer(layer::firmware_state(layer_mask, default_mask));
+            }
+            None => self.emit_layer_state(),
+        }
         self.adopt_profile();
     }
 
     fn poll_matrix(&mut self, now: Instant) {
+        let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
         let pressed = {
             let Some(conn) = self.conn.as_mut() else {
                 return;
@@ -482,24 +532,60 @@ impl Worker {
 
         let previous = self.last_keys.clone();
         if pressed != previous {
-            for key in &pressed {
-                if !previous.contains(key) {
-                    let Some(conn) = &self.conn else {
-                        return;
-                    };
-                    self.engine.press(key.0, key.1, now, &conn.snapshot.keymap);
+            if !firmware {
+                for key in &pressed {
+                    if !previous.contains(key) {
+                        let Some(conn) = &self.conn else {
+                            return;
+                        };
+                        self.engine.press(key.0, key.1, now, &conn.snapshot.keymap);
+                    }
                 }
-            }
-            for key in &previous {
-                if !pressed.contains(key) {
-                    self.engine.release(key.0, key.1, now);
+                for key in &previous {
+                    if !pressed.contains(key) {
+                        self.engine.release(key.0, key.1, now);
+                    }
                 }
             }
             self.last_keys = pressed.clone();
             self.emit("device://keys", &PressedKeys { keys: pressed });
         }
-        self.engine.tick(now);
-        self.emit_layer_state();
+        if firmware {
+            self.refresh_firmware_layer();
+        } else {
+            self.engine.tick(now);
+            self.emit_layer_state();
+        }
+    }
+
+    fn refresh_firmware_layer(&mut self) -> Option<LayerState> {
+        let observed = match self.conn.as_mut() {
+            Some(conn) => conn.client.padlet_layer_state(),
+            None => return None,
+        };
+        match observed {
+            Ok(Some((layer_mask, default_mask))) => {
+                let state = layer::firmware_state(layer_mask, default_mask);
+                self.emit_layer(state);
+                Some(state)
+            }
+            Ok(None) => None,
+            Err(error) => {
+                if is_transport_error(&error) {
+                    self.disconnect();
+                }
+                None
+            }
+        }
+    }
+
+    fn emit_current_layer(&mut self) {
+        let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
+        if firmware {
+            self.refresh_firmware_layer();
+        } else {
+            self.emit_layer_state();
+        }
     }
 
     fn start_unlock(&mut self) -> Result<(), String> {
@@ -584,7 +670,7 @@ impl Worker {
             self.next_matrix = now;
             let status = self.connected_status(true);
             self.set_status(status);
-            self.emit_layer_state();
+            self.emit_current_layer();
         } else if now.saturating_duration_since(started) >= UNLOCK_TIMEOUT {
             self.unlocking = None;
             self.emit(
@@ -622,7 +708,7 @@ impl Worker {
         }
         self.engine.reset();
         self.last_layer = None;
-        self.emit_layer_state();
+        self.emit_current_layer();
         self.prune_profile();
         outcome
     }
@@ -657,6 +743,22 @@ impl Worker {
             },
             Ok(ops) => self.run_ops(&ops, backup),
         }
+    }
+
+    fn reboot_bootloader(&mut self) -> Result<RebootReport, String> {
+        let backup = {
+            let Some(conn) = self.conn.as_mut() else {
+                return Err("Keyboard is not connected".to_string());
+            };
+            apply::reboot_to_bootloader(&mut conn.client, &self.dir, &conn.snapshot, conn.unlocked)?
+        };
+        self.disconnect_with_message(Some(
+            "Rebooted to bootloader — run firmware/flash.sh".to_string(),
+        ));
+        self.next_search = Instant::now() + SEARCH_INTERVAL;
+        Ok(RebootReport {
+            backup_path: backup.to_string_lossy().into_owned(),
+        })
     }
 
     fn export_vil(&self, path: &Path) -> Result<(), String> {
@@ -739,7 +841,7 @@ impl Worker {
                         if let Some(conn) = &self.conn {
                             self.emit("device://snapshot", &conn.snapshot);
                         }
-                        self.emit_layer_state();
+                        self.emit_current_layer();
                         self.prune_profile();
                         let _ = reply.send(Ok(result));
                     }
@@ -753,15 +855,32 @@ impl Worker {
                 }
             }
             Request::LayerState(reply) => {
-                let _ = reply.send(self.engine.state());
+                let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
+                let state = if firmware {
+                    self.refresh_firmware_layer()
+                        .or(self.last_layer)
+                        .unwrap_or_else(|| layer::firmware_state(0, 0))
+                } else {
+                    self.engine.state()
+                };
+                let _ = reply.send(state);
             }
             Request::ResetLayer(reply) => {
-                self.engine.reset();
-                self.last_layer = None;
-                let state = self.engine.state();
-                self.last_layer = Some(state);
-                self.emit("device://layer", &state);
-                let _ = reply.send(state);
+                let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
+                if firmware {
+                    let state = self
+                        .refresh_firmware_layer()
+                        .or(self.last_layer)
+                        .unwrap_or_else(|| layer::firmware_state(0, 0));
+                    let _ = reply.send(state);
+                } else {
+                    self.engine.reset();
+                    self.last_layer = None;
+                    let state = self.engine.state();
+                    self.last_layer = Some(state);
+                    self.emit("device://layer", &state);
+                    let _ = reply.send(state);
+                }
             }
             Request::Unlock(reply) => {
                 let result = self.start_unlock();
@@ -790,6 +909,9 @@ impl Worker {
                 if lost {
                     self.disconnect();
                 }
+            }
+            Request::RebootBootloader(reply) => {
+                let _ = reply.send(self.reboot_bootloader());
             }
             Request::Profile(reply) => {
                 let needs_profile = match (&self.conn, &self.profile) {

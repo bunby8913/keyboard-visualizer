@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { DeviceStatus, LayerState, Snapshot, UnlockProgress } from '../lib/types'
 import { onEvent, getStatus, getSnapshot, getLayerState, resetLayerState, unlockStart } from '../lib/api'
 
-const status = ref<DeviceStatus>({ state: 'searching', deviceName: null, hidPath: null, unlocked: false, message: null })
+const status = ref<DeviceStatus>({ state: 'searching', deviceName: null, hidPath: null, unlocked: false, padletFirmware: false, message: null })
 const snapshot = ref<Snapshot | null>(null)
 const layerState = ref<LayerState>({ active: 0, layerMask: 1, defaultLayer: 0, source: 'simulated' })
 const pressed = ref<Set<string>>(new Set())

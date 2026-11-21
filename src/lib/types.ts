@@ -75,6 +75,7 @@ export interface DeviceStatus {
   deviceName: string | null;
   hidPath: string | null;
   unlocked: boolean;
+  padletFirmware: boolean;
   message: string | null;
 }
 

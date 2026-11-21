@@ -12,6 +12,7 @@ use crate::model::{Combo, KeyEntry, TapDance, TapDanceEdit};
 const CMD_GET_PROTOCOL_VERSION: u8 = 0x01;
 const CMD_GET_KEYBOARD_VALUE: u8 = 0x02;
 const CMD_SET_KEYCODE: u8 = 0x05;
+const CMD_BOOTLOADER_JUMP: u8 = 0x0B;
 const CMD_MACRO_GET_COUNT: u8 = 0x0C;
 const CMD_MACRO_GET_BUFFER_SIZE: u8 = 0x0D;
 const CMD_MACRO_GET_BUFFER: u8 = 0x0E;
@@ -37,6 +38,7 @@ const DYNAMIC_COMBO_GET: u8 = 0x03;
 const DYNAMIC_COMBO_SET: u8 = 0x04;
 
 const MATRIX_VALUE_ID: u8 = 0x03;
+const PADLET_PROBE: [u8; 3] = [0x70, 0x50, 0x01];
 const BUFFER_CHUNK: usize = 28;
 const REPORT_LEN: usize = 32;
 const MAX_BUFFER: usize = u16::MAX as usize + 1;
@@ -547,6 +549,35 @@ impl<T: Transport> VialClient<T> {
         }
         Ok(pressed)
     }
+
+    pub fn padlet_layer_state(&mut self) -> Result<Option<(u32, u32)>, VialError> {
+        let resp = self.request(&PADLET_PROBE)?;
+        if resp[0] == 0xFF || resp[..3] != PADLET_PROBE[..] {
+            return Ok(None);
+        }
+        let layer_state = u32::from_le_bytes([resp[4], resp[5], resp[6], resp[7]]);
+        let default_layer_state = u32::from_le_bytes([resp[8], resp[9], resp[10], resp[11]]);
+        Ok(Some((layer_state, default_layer_state)))
+    }
+
+    pub fn bootloader_jump(&mut self) -> Result<(), VialError> {
+        match self.request(&[CMD_BOOTLOADER_JUMP]) {
+            Ok(resp) => {
+                if resp[0] == 0xFF {
+                    Err(VialError::Unhandled(CMD_BOOTLOADER_JUMP))
+                } else {
+                    Ok(())
+                }
+            }
+            Err(error) => {
+                if matches!(&error, VialError::Transport(_) | VialError::Io(_)) {
+                    Ok(())
+                } else {
+                    Err(error)
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -787,6 +818,34 @@ mod tests {
             client.layer_count(),
             Err(VialError::Unhandled(0x11))
         ));
+    }
+
+    #[test]
+    fn padlet_firmware_probe_and_stock_fallback() {
+        let mut stock = VialClient::new(MockDevice::padlet());
+        assert_eq!(stock.padlet_layer_state().unwrap(), None);
+        assert_eq!(&stock.transport_mut().requests[0][..3], &[0x70, 0x50, 0x01]);
+
+        let mut device = MockDevice::padlet();
+        device.padlet_layer = Some((0b1010, 0b0100));
+        let mut client = VialClient::new(device);
+        assert_eq!(client.padlet_layer_state().unwrap(), Some((0b1010, 0b0100)));
+    }
+
+    #[test]
+    fn bootloader_jump_sends_command_and_survives_timeout() {
+        let mut client = VialClient::new(MockDevice::padlet());
+        client.bootloader_jump().unwrap();
+        assert_eq!(client.transport_mut().requests[0][0], CMD_BOOTLOADER_JUMP);
+
+        struct Silent;
+        impl Transport for Silent {
+            fn xfer(&mut self, _req: &[u8; REPORT_LEN]) -> Result<[u8; REPORT_LEN], VialError> {
+                Err(VialError::Transport("device rebooted".to_string()))
+            }
+        }
+        let mut silent = VialClient::new(Silent);
+        assert!(silent.bootloader_jump().is_ok());
     }
 
     #[test]

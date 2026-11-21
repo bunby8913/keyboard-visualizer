@@ -188,6 +188,7 @@ pub struct DeviceStatus {
     pub device_name: Option<String>,
     pub hid_path: Option<String>,
     pub unlocked: bool,
+    pub padlet_firmware: bool,
     pub message: Option<String>,
 }
 
@@ -238,6 +239,12 @@ pub struct ApplyReport {
     pub verified: bool,
     pub backup_path: Option<String>,
     pub errors: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RebootReport {
+    pub backup_path: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -472,6 +479,7 @@ mod tests {
                 device_name: Some("kowgary16".to_string()),
                 hid_path: Some("/dev/hidraw3".to_string()),
                 unlocked: true,
+                padlet_firmware: true,
                 message: None,
             })
             .unwrap(),
@@ -480,6 +488,7 @@ mod tests {
                 "deviceName": "kowgary16",
                 "hidPath": "/dev/hidraw3",
                 "unlocked": true,
+                "padletFirmware": true,
                 "message": null
             })
         );
@@ -530,6 +539,13 @@ mod tests {
             })
             .unwrap(),
             json!({"applied": 2, "verified": true, "backupPath": null, "errors": []})
+        );
+        assert_eq!(
+            serde_json::to_value(RebootReport {
+                backup_path: "/tmp/preflash.vil".to_string(),
+            })
+            .unwrap(),
+            json!({"backupPath": "/tmp/preflash.vil"})
         );
     }
 

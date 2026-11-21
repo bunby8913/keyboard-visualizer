@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Lock, LockOpen } from '@lucide/vue'
+import { Lock, LockOpen, Cpu } from '@lucide/vue'
 import { useDevice } from '../composables/useDevice'
 import UnlockDialog from './UnlockDialog.vue'
 
@@ -48,7 +48,16 @@ const dotClass = computed(() => {
       <i class="gdot" :class="dotClass" aria-hidden="true"></i>
       {{ deviceText }}
     </span>
+    <span
+      v-if="status.padletFirmware"
+      class="pill lockchip fw-chip"
+      title="Permanently unlocked · exact layer reporting"
+    >
+      <Cpu aria-hidden="true" />
+      Padlet firmware
+    </span>
     <button
+      v-else
       type="button"
       class="pill lockchip"
       :class="status.unlocked ? 'unlocked' : ''"

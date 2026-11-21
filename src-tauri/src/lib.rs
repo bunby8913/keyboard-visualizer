@@ -180,6 +180,7 @@ pub fn run() {
             commands::apply_changes,
             commands::export_vil,
             commands::import_vil,
+            commands::reboot_bootloader,
             commands::get_profile,
             commands::save_profile,
             commands::encode_action,

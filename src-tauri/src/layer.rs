@@ -16,6 +16,24 @@ struct Held {
     oneshot_layer: Option<u8>,
 }
 
+pub fn firmware_state(layer_mask: u32, default_layer_mask: u32) -> LayerState {
+    let combined = layer_mask | default_layer_mask;
+    LayerState {
+        active: if combined == 0 {
+            0
+        } else {
+            (31 - combined.leading_zeros()) as u8
+        },
+        layer_mask,
+        default_layer: if default_layer_mask == 0 {
+            0
+        } else {
+            default_layer_mask.trailing_zeros() as u8
+        },
+        source: LayerSource::Firmware,
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct LayerEngine {
     layer_mask: u32,
@@ -398,6 +416,24 @@ mod tests {
         engine.press(0, 0, now + Duration::from_millis(700), &keymap);
         engine.release(0, 0, now + Duration::from_millis(750));
         assert_eq!(engine.state().layer_mask, 0);
+    }
+
+    #[test]
+    fn firmware_state_uses_firmware_layers() {
+        let state = firmware_state(0b1000, 0b0001);
+        assert_eq!(state.active, 3);
+        assert_eq!(state.layer_mask, 0b1000);
+        assert_eq!(state.default_layer, 0);
+        assert_eq!(state.source, LayerSource::Firmware);
+
+        let default_only = firmware_state(0, 0b0100);
+        assert_eq!(default_only.active, 2);
+        assert_eq!(default_only.default_layer, 2);
+        assert_eq!(default_only.layer_mask, 0);
+
+        let empty = firmware_state(0, 0);
+        assert_eq!(empty.active, 0);
+        assert_eq!(empty.default_layer, 0);
     }
 
     #[test]

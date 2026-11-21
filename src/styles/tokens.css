@@ -163,6 +163,11 @@ button {
   gap: 6px;
 }
 
+.lockchip.fw-chip {
+  color: var(--accent);
+  cursor: default;
+}
+
 .lockchip.unlocked {
   color: var(--l5);
 }

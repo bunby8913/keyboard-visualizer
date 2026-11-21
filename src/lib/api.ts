@@ -107,6 +107,11 @@ export function setHudVisible(visible: boolean): Promise<void> {
   return invokeCmd<void>('set_hud_visible', { visible })
 }
 
+export function rebootBootloader(): Promise<{ backupPath: string }> {
+  if (!isTauri()) return Promise.resolve(mock.rebootBootloader())
+  return invokeCmd<{ backupPath: string }>('reboot_bootloader')
+}
+
 type EventPayloadMap = {
   'device://status': DeviceStatus
   'device://snapshot': Snapshot

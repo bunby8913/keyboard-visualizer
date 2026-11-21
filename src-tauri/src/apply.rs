@@ -364,13 +364,47 @@ fn backups_dir(dir: &Path) -> PathBuf {
     dir.join("backups")
 }
 
-pub fn backup_snapshot(dir: &Path, snapshot: &Snapshot) -> Result<PathBuf, String> {
-    let dir = backups_dir(dir);
-    std::fs::create_dir_all(&dir).map_err(|error| format!("backup directory: {error}"))?;
+fn write_backup(dir: &Path, snapshot: &Snapshot, label: Option<&str>) -> Result<PathBuf, String> {
+    let directory = backups_dir(dir);
+    std::fs::create_dir_all(&directory).map_err(|error| format!("backup directory: {error}"))?;
     let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let path = dir.join(format!("{}-{timestamp}.vil", snapshot.uid));
+    let name = match label {
+        Some(label) => format!("{}-{label}-{timestamp}.vil", snapshot.uid),
+        None => format!("{}-{timestamp}.vil", snapshot.uid),
+    };
+    let path = directory.join(name);
     let text = vil::to_vil(snapshot, &VilExtras::default());
     std::fs::write(&path, text).map_err(|error| format!("backup file: {error}"))?;
+    Ok(path)
+}
+
+pub fn backup_snapshot(dir: &Path, snapshot: &Snapshot) -> Result<PathBuf, String> {
+    write_backup(dir, snapshot, None)
+}
+
+pub fn preflash_backup(dir: &Path, snapshot: &Snapshot) -> Result<PathBuf, String> {
+    write_backup(dir, snapshot, Some("preflash"))
+}
+
+pub fn unlock_required(unlocked: bool) -> Result<(), String> {
+    if unlocked {
+        Ok(())
+    } else {
+        Err("Unlock the keyboard first".to_string())
+    }
+}
+
+pub fn reboot_to_bootloader<T: Transport>(
+    client: &mut VialClient<T>,
+    dir: &Path,
+    snapshot: &Snapshot,
+    unlocked: bool,
+) -> Result<PathBuf, String> {
+    unlock_required(unlocked)?;
+    let path = preflash_backup(dir, snapshot)?;
+    client
+        .bootloader_jump()
+        .map_err(|error| error.to_string())?;
     Ok(path)
 }
 
@@ -388,13 +422,7 @@ pub fn ensure_initial_backup(dir: &Path, snapshot: &Snapshot) -> Result<Option<P
     if has_backup(dir, &snapshot.uid) {
         return Ok(None);
     }
-    let directory = backups_dir(dir);
-    std::fs::create_dir_all(&directory).map_err(|error| format!("backup directory: {error}"))?;
-    let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let path = directory.join(format!("{}-initial-{timestamp}.vil", snapshot.uid));
-    let text = vil::to_vil(snapshot, &VilExtras::default());
-    std::fs::write(&path, text).map_err(|error| format!("backup file: {error}"))?;
-    Ok(Some(path))
+    write_backup(dir, snapshot, Some("initial")).map(Some)
 }
 
 struct Outcome {
@@ -565,6 +593,7 @@ mod tests {
     use crate::device::read_snapshot;
     use crate::model::{Action, LayerOp, Mod, ModSet};
     use crate::vial::mock::MockDevice;
+    use crate::vial::VialError;
 
     fn snapshot() -> Snapshot {
         let mut client = VialClient::new(MockDevice::padlet());
@@ -632,6 +661,70 @@ mod tests {
         .unwrap();
         assert!(ensure_initial_backup(&dir, &snapshot).unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reboot_refuses_when_locked() {
+        let dir = std::env::temp_dir().join(format!("padlet-reboot-locked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let snapshot = snapshot();
+        let mut client = VialClient::new(MockDevice::padlet());
+        assert_eq!(
+            reboot_to_bootloader(&mut client, &dir, &snapshot, false).unwrap_err(),
+            "Unlock the keyboard first"
+        );
+        assert!(!dir.join("backups").exists());
+        assert!(client.transport_mut().requests.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reboot_writes_backup_before_jump() {
+        let dir = std::env::temp_dir().join(format!("padlet-reboot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let snapshot = snapshot();
+        let mut client = VialClient::new(MockDevice::padlet());
+        let path = reboot_to_bootloader(&mut client, &dir, &snapshot, true).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.starts_with(&format!("{}-preflash-", snapshot.uid)));
+        assert!(path.exists());
+        let requests = &client.transport_mut().requests;
+        assert_eq!(requests.last().unwrap()[0], 0x0B);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn jump_io_error_after_send_is_success() {
+        struct FailingJump {
+            inner: MockDevice,
+        }
+        impl Transport for FailingJump {
+            fn xfer(&mut self, req: &[u8; 32]) -> Result<[u8; 32], VialError> {
+                if req[0] == 0x0B {
+                    return Err(VialError::Transport("device rebooted".to_string()));
+                }
+                self.inner.xfer(req)
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!("padlet-reboot-io-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let snapshot = snapshot();
+        let mut client = VialClient::new(FailingJump {
+            inner: MockDevice::padlet(),
+        });
+        let path = reboot_to_bootloader(&mut client, &dir, &snapshot, true).unwrap();
+        assert!(path.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unlock_requirement_error_is_exact() {
+        assert!(unlock_required(true).is_ok());
+        assert_eq!(
+            unlock_required(false).unwrap_err(),
+            "Unlock the keyboard first"
+        );
     }
 
     #[test]

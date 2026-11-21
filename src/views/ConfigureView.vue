@@ -12,6 +12,7 @@ import LayerList from '../components/LayerList.vue'
 import KeyGrid from '../components/KeyGrid.vue'
 import KeyInspector from '../components/KeyInspector.vue'
 import ReviewDialog from '../components/ReviewDialog.vue'
+import BootloaderDialog from '../components/BootloaderDialog.vue'
 
 const { status, snapshot, layerState, init } = useDevice()
 const { profile, init: initProfile } = useProfile()
@@ -254,6 +255,29 @@ async function openBackupsFolder(): Promise<void> {
     toast(`Could not open folder: ${err instanceof Error ? err.message : String(err)}`, 'error')
   }
 }
+
+const showBootloader = ref(false)
+
+const rebootDisabledReason = computed(() => {
+  if (status.value.state !== 'connected') return 'Not connected'
+  if (pendingCount.value > 0) return 'Apply or discard pending changes first'
+  if (!status.value.unlocked) return 'Unlock the keyboard first'
+  return null
+})
+
+async function rebootToBootloader(): Promise<void> {
+  closeMenu()
+  if (rebootDisabledReason.value !== null) return
+  const deviceName = status.value.deviceName ?? 'the keyboard'
+  const ok = await confirm({
+    title: `Reboot ${deviceName} to bootloader?`,
+    message:
+      'Padlet saves a backup (.vil) first. The keyboard stops working until you flash it with `./firmware/flash.sh <board>` (or replug it to cancel). Flashing resets its keymap — afterwards import the backup from ⋯ → Import.',
+    confirmLabel: 'Reboot',
+    danger: true,
+  })
+  if (ok) showBootloader.value = true
+}
 </script>
 
 <template>
@@ -331,6 +355,18 @@ async function openBackupsFolder(): Promise<void> {
                   Import backup (.vil)…
                 </button>
                 <button type="button" class="menu-item" role="menuitem" @click="openBackupsFolder">Open backups folder</button>
+                <div class="menu-sep" role="separator"></div>
+                <div class="menu-section">Firmware</div>
+                <button
+                  type="button"
+                  class="menu-item"
+                  role="menuitem"
+                  :disabled="rebootDisabledReason !== null"
+                  :title="rebootDisabledReason ?? undefined"
+                  @click="rebootToBootloader"
+                >
+                  Reboot to bootloader…
+                </button>
               </div>
             </div>
           </div>
@@ -375,6 +411,12 @@ async function openBackupsFolder(): Promise<void> {
       </div>
     </template>
     <ReviewDialog v-if="showReview" @close="showReview = false" />
+    <BootloaderDialog
+      v-if="showBootloader"
+      :device-name="status.deviceName ?? 'keyboard'"
+      :board="(status.deviceName ?? 'keyboard').toLowerCase()"
+      @close="showBootloader = false"
+    />
   </div>
 </template>
 
@@ -536,6 +578,20 @@ async function openBackupsFolder(): Promise<void> {
   gap: 2px;
   z-index: 30;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.menu-section {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 7px 10px 3px;
+}
+
+.menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
 }
 
 .menu-item {

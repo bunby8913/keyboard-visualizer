@@ -193,7 +193,7 @@ const plugText = computed(() => `Plug in ${status.value.deviceName ?? 'your keyb
                 L{{ l.layer }} {{ l.name }}
               </button>
             </div>
-            <button v-if="active !== 0" type="button" class="btn" @click="onReset">Reset to Base</button>
+            <button v-if="active !== 0 && layerState.source !== 'firmware'" type="button" class="btn" @click="onReset">Reset to Base</button>
           </div>
           <div v-if="previewLayer !== null && previewLayer !== active" class="preview-banner">
             Previewing L{{ previewLayer }} ·
