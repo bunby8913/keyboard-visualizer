@@ -177,6 +177,7 @@ pub fn run() {
             commands::get_layer_state,
             commands::reset_layer_state,
             commands::unlock_start,
+            commands::unlock_cancel,
             commands::apply_changes,
             commands::export_vil,
             commands::import_vil,

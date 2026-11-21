@@ -88,7 +88,7 @@ For the tray icon, make sure Waybar's tray module is enabled — it must be list
 
 ## Usage
 
-- **Unlock** — the pad ships Vial-locked. In Padlet, hit the "Locked" chip and hold the two highlighted keys (**0,0 and 0,1**) on the pad for a few seconds. They still send their normal actions while held, the pad stays unlocked until it is unplugged, and Padlet never re-locks it. Unlocking is required for live key presses and for writing macros.
+- **Unlock** — the pad ships Vial-locked. In Padlet, hit the "Locked" chip, press **Start**, and hold the two highlighted keys (**0,0 and 0,1**) for about 10 seconds. While unlocking the keyboard **ignores all keys** (nothing types, including the held keys), releasing early restarts the count, and there is no software cancel — **replug the keyboard to abort** (Padlet's Stop button tells you the same). Once unlocked it stays unlocked until the keyboard is unplugged, and Padlet never re-locks it. Unlocking is required for live key presses and for writing macros.
 - **Live view** — watch layer changes and key presses as they happen. The active layer is simulated by Padlet; if it drifts (see limitations), use "Reset to Base".
 - **HUD** — the compact overlay shows the active layer's keys with press highlights; drag it by its header, resize it from the bottom-right grip.
 - **Configure** — pick a layer, click a key, choose what it does. Text/macros/tap-dances and labels live in a local draft; "Review & apply" shows the diff and writes to the pad (with an optional `.vil` backup first). Layer names/colors and macro names save to Padlet's profile immediately (app-side only).
@@ -103,5 +103,5 @@ For the tray icon, make sure Waybar's tray module is enabled — it must be list
 
 ## Roadmap
 
-- Companion firmware (VIAL_INSECURE + a layer-state query) for true firmware-reported layer state
+- Companion firmware (VIAL_INSECURE + a layer-state query) for true firmware-reported layer state — for the first companion-firmware flash you don't need Vial unlock: **hold Esc (key 0,0) while plugging the keyboard in** to enter the bootloader directly (note: this enters DFU immediately; take a `.vil` export first, since flashing resets the keymap)
 - HUD auto-hide and a global shortcut toggle

@@ -197,17 +197,30 @@ function applyChanges(changes: Change[], backup: boolean): ApplyReport {
   }
 }
 
-let unlockTimer: ReturnType<typeof setTimeout> | null = null
+let unlockTimer: ReturnType<typeof setInterval> | null = null
 
 function runUnlockSequence(): void {
-  if (status.unlocked) return
-  emit('device://unlock', { unlocked: false, inProgress: true, counter: 1, keys: [[0, 0], [0, 1]] })
-  if (unlockTimer) clearTimeout(unlockTimer)
-  unlockTimer = setTimeout(() => {
-    status = { ...status, unlocked: true }
-    emit('device://unlock', { unlocked: true, inProgress: false, counter: 2, keys: [] })
-    emit('device://status', status)
-  }, 3000)
+  if (status.unlocked || unlockTimer) return
+  let counter = 50
+  emit('device://unlock', { unlocked: false, inProgress: true, counter, keys: [[0, 0], [0, 1]] })
+  unlockTimer = setInterval(() => {
+    counter -= 1
+    if (counter <= 0) {
+      if (unlockTimer) clearInterval(unlockTimer)
+      unlockTimer = null
+      status = { ...status, unlocked: true }
+      emit('device://unlock', { unlocked: true, inProgress: false, counter: 0, keys: [] })
+      emit('device://status', status)
+      return
+    }
+    emit('device://unlock', { unlocked: false, inProgress: true, counter, keys: [[0, 0], [0, 1]] })
+  }, 200)
+}
+
+function cancelUnlockSequence(): void {
+  if (unlockTimer) clearInterval(unlockTimer)
+  unlockTimer = null
+  emit('device://unlock', { unlocked: false, inProgress: false, counter: 0, keys: [] })
 }
 
 function macroSummary(steps: MacroStep[]): string {
@@ -349,6 +362,9 @@ export const mock = {
   unlockStart(): void {
     startDemoTimers()
     runUnlockSequence()
+  },
+  unlockCancel(): void {
+    cancelUnlockSequence()
   },
   encodeAction(action: Action): KeyEntry {
     return { raw: 0, qmk: qmkOf(action), action }

@@ -17,6 +17,9 @@ pub(crate) struct MockDevice {
     pub via_protocol: u16,
     pub unlocked: bool,
     pub unlock_in_progress: bool,
+    pub unlock_counter: u8,
+    pub unlock_timer_ms: u64,
+    pub now_ms: u64,
     pub unlock_keys: Vec<(u8, u8)>,
     pub matrix_rows: Vec<u16>,
     pub padlet_layer: Option<(u32, u32)>,
@@ -77,6 +80,9 @@ impl MockDevice {
             via_protocol: 9,
             unlocked: false,
             unlock_in_progress: false,
+            unlock_counter: 50,
+            unlock_timer_ms: 0,
+            now_ms: 0,
             unlock_keys: vec![(0, 0), (3, 3)],
             matrix_rows: vec![0b0101, 0, 0b1000, 0],
             padlet_layer: None,
@@ -212,11 +218,27 @@ impl MockDevice {
                         resp[3 + slot * 2] = *col;
                     }
                 }
-                0x06 => self.unlock_in_progress = true,
+                0x06 => {
+                    self.unlock_in_progress = true;
+                    self.unlock_counter = 50;
+                    self.unlock_timer_ms = self.now_ms;
+                }
                 0x07 => {
+                    if self.unlock_in_progress {
+                        if self.now_ms.saturating_sub(self.unlock_timer_ms) > 100 {
+                            self.unlock_timer_ms = self.now_ms;
+                            self.unlock_counter = self.unlock_counter.saturating_sub(1);
+                            if self.unlock_counter == 0 {
+                                self.unlock_in_progress = false;
+                                self.unlocked = true;
+                            }
+                        } else {
+                            self.unlock_counter = 50;
+                        }
+                    }
                     resp[0] = self.unlocked as u8;
                     resp[1] = self.unlock_in_progress as u8;
-                    resp[2] = 0;
+                    resp[2] = self.unlock_counter;
                 }
                 0x0D => match req[2] {
                     0x00 => {

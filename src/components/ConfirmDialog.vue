@@ -64,6 +64,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.dialog-backdrop {
+  z-index: 60;
+}
+
 .confirm-dialog {
   max-width: 460px;
 }

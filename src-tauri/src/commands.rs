@@ -40,6 +40,11 @@ pub async fn unlock_start(worker: State<'_, WorkerHandle>) -> Result<(), String>
 }
 
 #[tauri::command]
+pub async fn unlock_cancel(worker: State<'_, WorkerHandle>) -> Result<(), String> {
+    worker.ask(Request::UnlockCancel).await?
+}
+
+#[tauri::command]
 pub async fn apply_changes(
     worker: State<'_, WorkerHandle>,
     device_uid: String,

@@ -23,8 +23,7 @@ use crate::vil;
 const SEARCH_INTERVAL: Duration = Duration::from_millis(1000);
 const MATRIX_INTERVAL: Duration = Duration::from_millis(16);
 const LOCKED_INTERVAL: Duration = Duration::from_millis(250);
-const UNLOCK_INTERVAL: Duration = Duration::from_millis(60);
-const UNLOCK_TIMEOUT: Duration = Duration::from_secs(30);
+const UNLOCK_INTERVAL: Duration = Duration::from_millis(200);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_millis(1000);
 
 pub enum Request {
@@ -34,6 +33,7 @@ pub enum Request {
     LayerState(oneshot::Sender<LayerState>),
     ResetLayer(oneshot::Sender<LayerState>),
     Unlock(oneshot::Sender<Result<(), String>>),
+    UnlockCancel(oneshot::Sender<Result<(), String>>),
     Apply {
         device_uid: String,
         changes: Vec<Change>,
@@ -102,7 +102,66 @@ struct Connection {
 }
 
 struct UnlockFlow {
-    started: Instant,
+    keys: Vec<(u8, u8)>,
+    counter: u8,
+}
+
+impl UnlockFlow {
+    fn cancelled(self) -> UnlockProgress {
+        UnlockProgress {
+            unlocked: false,
+            in_progress: false,
+            counter: self.counter,
+            keys: self.keys,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TickAction {
+    Search,
+    PollUnlock,
+    PollMatrix,
+    Heartbeat,
+    Idle,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tick_action(
+    connected: bool,
+    unlocking: bool,
+    unlocked: bool,
+    now: Instant,
+    next_search: Instant,
+    next_unlock: Instant,
+    next_matrix: Instant,
+    next_heartbeat: Instant,
+) -> TickAction {
+    if !connected {
+        return if now >= next_search {
+            TickAction::Search
+        } else {
+            TickAction::Idle
+        };
+    }
+    if unlocking {
+        return if now >= next_unlock {
+            TickAction::PollUnlock
+        } else {
+            TickAction::Idle
+        };
+    }
+    if unlocked {
+        if now >= next_matrix {
+            TickAction::PollMatrix
+        } else {
+            TickAction::Idle
+        }
+    } else if now >= next_heartbeat {
+        TickAction::Heartbeat
+    } else {
+        TickAction::Idle
+    }
 }
 
 struct Worker {
@@ -309,49 +368,53 @@ impl Worker {
 
     fn tick(&mut self) {
         let now = Instant::now();
-        if self.conn.is_none() {
-            if self.api.is_none() {
-                match HidApi::new() {
-                    Ok(api) => {
-                        self.api = Some(api);
-                        self.next_search = now;
-                    }
-                    Err(error) => {
-                        self.set_status(DeviceStatus {
-                            state: ConnectionState::Error,
-                            device_name: None,
-                            hid_path: None,
-                            unlocked: false,
-                            padlet_firmware: false,
-                            message: Some(error.to_string()),
-                        });
-                        return;
-                    }
+        if self.conn.is_none() && self.api.is_none() {
+            match HidApi::new() {
+                Ok(api) => {
+                    self.api = Some(api);
+                    self.next_search = now;
+                }
+                Err(error) => {
+                    self.set_status(DeviceStatus {
+                        state: ConnectionState::Error,
+                        device_name: None,
+                        hid_path: None,
+                        unlocked: false,
+                        padlet_firmware: false,
+                        message: Some(error.to_string()),
+                    });
+                    return;
                 }
             }
-            if now < self.next_search {
-                return;
-            }
-            self.next_search = now + SEARCH_INTERVAL;
-            self.try_connect(now);
-            return;
         }
-        if self.unlocking.is_some() {
-            if now >= self.next_unlock {
+        let unlocked = self.conn.as_ref().is_some_and(|conn| conn.unlocked);
+        match tick_action(
+            self.conn.is_some(),
+            self.unlocking.is_some(),
+            unlocked,
+            now,
+            self.next_search,
+            self.next_unlock,
+            self.next_matrix,
+            self.next_heartbeat,
+        ) {
+            TickAction::Search => {
+                self.next_search = now + SEARCH_INTERVAL;
+                self.try_connect(now);
+            }
+            TickAction::PollUnlock => {
                 self.next_unlock = now + UNLOCK_INTERVAL;
                 self.poll_unlock(now);
             }
-            return;
-        }
-        let unlocked = self.conn.as_ref().is_some_and(|conn| conn.unlocked);
-        if unlocked {
-            if now >= self.next_matrix {
+            TickAction::PollMatrix => {
                 self.next_matrix = now + MATRIX_INTERVAL;
                 self.poll_matrix(now);
             }
-        } else if now >= self.next_heartbeat {
-            self.next_heartbeat = now + HEARTBEAT_INTERVAL;
-            self.heartbeat(now);
+            TickAction::Heartbeat => {
+                self.next_heartbeat = now + HEARTBEAT_INTERVAL;
+                self.heartbeat(now);
+            }
+            TickAction::Idle => {}
         }
     }
 
@@ -593,23 +656,37 @@ impl Worker {
             return Ok(());
         }
         let now = Instant::now();
-        let keys = {
+        let (keys, unlocked) = {
             let Some(conn) = self.conn.as_mut() else {
                 return Err("Keyboard is not connected".to_string());
             };
-            if conn.unlocked {
-                return Ok(());
+            let status = conn
+                .client
+                .unlock_status()
+                .map_err(|error| error.to_string())?;
+            (status.keys, status.unlocked)
+        };
+        if unlocked {
+            if let Some(conn) = &mut self.conn {
+                conn.unlocked = true;
             }
+            let status = self.connected_status(true);
+            self.set_status(status);
+            return Ok(());
+        }
+        {
+            let Some(conn) = self.conn.as_mut() else {
+                return Err("Keyboard is not connected".to_string());
+            };
             conn.client
                 .unlock_start()
                 .map_err(|error| error.to_string())?;
-            conn.client
-                .unlock_status()
-                .map(|status| status.keys)
-                .unwrap_or_default()
-        };
-        self.unlocking = Some(UnlockFlow { started: now });
-        self.next_unlock = now;
+        }
+        self.unlocking = Some(UnlockFlow {
+            keys: keys.clone(),
+            counter: 0,
+        });
+        self.next_unlock = now + UNLOCK_INTERVAL;
         self.emit(
             "device://unlock",
             &UnlockProgress {
@@ -623,26 +700,18 @@ impl Worker {
     }
 
     fn poll_unlock(&mut self, now: Instant) {
-        let Some(started) = self.unlocking.as_ref().map(|flow| flow.started) else {
+        let Some(keys) = self.unlocking.as_ref().map(|flow| flow.keys.clone()) else {
             return;
         };
         let polled = match self.conn.as_mut() {
-            Some(conn) => conn.client.unlock_poll().map(|poll| {
-                let keys = conn
-                    .client
-                    .unlock_status()
-                    .map(|status| status.keys)
-                    .unwrap_or_default();
-                (poll, keys)
-            }),
+            Some(conn) => conn.client.unlock_poll(),
             None => {
                 self.unlocking = None;
                 return;
             }
         };
-
-        let (poll, keys) = match polled {
-            Ok(result) => result,
+        let poll = match polled {
+            Ok(poll) => poll,
             Err(error) => {
                 if is_transport_error(&error) {
                     self.unlocking = None;
@@ -651,17 +720,18 @@ impl Worker {
                 return;
             }
         };
-
+        if let Some(flow) = &mut self.unlocking {
+            flow.counter = poll.counter;
+        }
         self.emit(
             "device://unlock",
             &UnlockProgress {
                 unlocked: poll.unlocked,
                 in_progress: poll.in_progress,
                 counter: poll.counter,
-                keys: keys.clone(),
+                keys,
             },
         );
-
         if poll.unlocked {
             self.unlocking = None;
             if let Some(conn) = &mut self.conn {
@@ -671,18 +741,19 @@ impl Worker {
             let status = self.connected_status(true);
             self.set_status(status);
             self.emit_current_layer();
-        } else if now.saturating_duration_since(started) >= UNLOCK_TIMEOUT {
-            self.unlocking = None;
-            self.emit(
-                "device://unlock",
-                &UnlockProgress {
-                    unlocked: false,
-                    in_progress: false,
-                    counter: poll.counter,
-                    keys,
-                },
-            );
         }
+    }
+
+    fn cancel_unlock(&mut self) -> Result<(), String> {
+        let Some(flow) = self.unlocking.take() else {
+            return Ok(());
+        };
+        self.emit("device://unlock", &flow.cancelled());
+        let mut status = self.connected_status(false);
+        status.message =
+            Some("Unlock cancelled — replug the keyboard to make it type again".to_string());
+        self.set_status(status);
+        Ok(())
     }
 
     fn run_ops(&mut self, ops: &[PlanOp], backup: bool) -> RunOutcome {
@@ -714,6 +785,12 @@ impl Worker {
     }
 
     fn apply_changes(&mut self, device_uid: &str, changes: &[Change], backup: bool) -> RunOutcome {
+        if self.unlocking.is_some() {
+            return RunOutcome {
+                report: error_report("Unlock in progress".to_string()),
+                lost: false,
+            };
+        }
         let plan = match &self.conn {
             Some(conn) => match apply::ensure_device(&conn.snapshot, device_uid) {
                 Err(message) => {
@@ -770,6 +847,12 @@ impl Worker {
     }
 
     fn import_vil(&mut self, path: &Path) -> RunOutcome {
+        if self.unlocking.is_some() {
+            return RunOutcome {
+                report: error_report("Unlock in progress".to_string()),
+                lost: false,
+            };
+        }
         let Some(conn) = &self.conn else {
             return RunOutcome {
                 report: error_report("Keyboard is not connected".to_string()),
@@ -828,6 +911,10 @@ impl Worker {
                     let _ = reply.send(Err("Keyboard is not connected".to_string()));
                     return;
                 };
+                if self.unlocking.is_some() {
+                    let _ = reply.send(Err("Unlock in progress".to_string()));
+                    return;
+                }
                 let name = conn.name.clone();
                 match read_snapshot(&mut conn.client, &name) {
                     Ok(snapshot) => {
@@ -855,8 +942,12 @@ impl Worker {
                 }
             }
             Request::LayerState(reply) => {
-                let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
-                let state = if firmware {
+                let firmware = self.unlocking.is_none()
+                    && self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
+                let state = if self.unlocking.is_some() {
+                    self.last_layer
+                        .unwrap_or_else(|| layer::firmware_state(0, 0))
+                } else if firmware {
                     self.refresh_firmware_layer()
                         .or(self.last_layer)
                         .unwrap_or_else(|| layer::firmware_state(0, 0))
@@ -866,8 +957,14 @@ impl Worker {
                 let _ = reply.send(state);
             }
             Request::ResetLayer(reply) => {
-                let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
-                if firmware {
+                let firmware = self.unlocking.is_none()
+                    && self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
+                if self.unlocking.is_some() {
+                    let _ = reply.send(
+                        self.last_layer
+                            .unwrap_or_else(|| layer::firmware_state(0, 0)),
+                    );
+                } else if firmware {
                     let state = self
                         .refresh_firmware_layer()
                         .or(self.last_layer)
@@ -884,6 +981,10 @@ impl Worker {
             }
             Request::Unlock(reply) => {
                 let result = self.start_unlock();
+                let _ = reply.send(result);
+            }
+            Request::UnlockCancel(reply) => {
+                let result = self.cancel_unlock();
                 let _ = reply.send(result);
             }
             Request::Apply {
@@ -971,5 +1072,65 @@ mod tests {
         let status = client.unlock_status().unwrap();
         assert!(heartbeat_unlocked(false, &status));
         assert!(!heartbeat_unlocked(true, &status));
+    }
+
+    #[test]
+    fn unlock_interval_exceeds_firmware_window() {
+        assert!(UNLOCK_INTERVAL > Duration::from_millis(100));
+        assert!(UNLOCK_INTERVAL >= Duration::from_millis(150));
+    }
+
+    #[test]
+    fn unlocking_skips_heartbeat_and_matrix() {
+        let now = Instant::now();
+        let due = now;
+        assert_eq!(
+            tick_action(true, true, false, now, due, due, due, due),
+            TickAction::PollUnlock
+        );
+        assert_eq!(
+            tick_action(true, true, true, now, due, due, due, due),
+            TickAction::PollUnlock
+        );
+        let later = now + Duration::from_millis(10);
+        assert_eq!(
+            tick_action(true, true, false, now, due, later, due, due),
+            TickAction::Idle
+        );
+    }
+
+    #[test]
+    fn cancel_returns_to_locked_heartbeat_not_unlock_poll() {
+        let now = Instant::now();
+        assert_eq!(
+            tick_action(true, false, false, now, now, now, now, now),
+            TickAction::Heartbeat
+        );
+    }
+
+    #[test]
+    fn cancel_consumes_the_unlock_flow() {
+        let flow = UnlockFlow {
+            keys: vec![(0, 1)],
+            counter: 37,
+        };
+        assert_eq!(
+            flow.cancelled(),
+            UnlockProgress {
+                unlocked: false,
+                in_progress: false,
+                counter: 37,
+                keys: vec![(0, 1)],
+            }
+        );
+    }
+
+    #[test]
+    fn unlocked_polls_matrix() {
+        let now = Instant::now();
+        assert_eq!(
+            tick_action(true, false, true, now, now, now, now, now),
+            TickAction::PollMatrix
+        );
     }
 }

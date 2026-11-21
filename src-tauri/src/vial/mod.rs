@@ -779,7 +779,7 @@ mod tests {
         let poll = client.unlock_poll().unwrap();
         assert!(!poll.unlocked);
         assert!(poll.in_progress);
-        assert_eq!(poll.counter, 0);
+        assert_eq!(poll.counter, 50);
 
         assert_eq!(
             client.matrix_state(4, 4).unwrap(),
@@ -818,6 +818,40 @@ mod tests {
             client.layer_count(),
             Err(VialError::Unhandled(0x11))
         ));
+    }
+
+    #[test]
+    fn firmware_unlock_counter_requires_200ms_polls() {
+        let mut client = VialClient::new(MockDevice::padlet());
+        client.unlock_start().unwrap();
+        for _ in 0..500 {
+            client.transport_mut().now_ms += 60;
+            let poll = client.unlock_poll().unwrap();
+            assert!(!poll.unlocked);
+            assert!(poll.in_progress);
+        }
+        let requests = &client.transport_mut().requests;
+        assert_eq!(&requests[0][..2], &[CMD_VIAL_PREFIX, VIAL_UNLOCK_START]);
+        assert!(requests
+            .iter()
+            .skip(1)
+            .all(|request| request[0] == CMD_VIAL_PREFIX && request[1] == VIAL_UNLOCK_POLL));
+
+        let mut client = VialClient::new(MockDevice::padlet());
+        client.unlock_start().unwrap();
+        let mut polls = 0u16;
+        loop {
+            client.transport_mut().now_ms += 200;
+            let poll = client.unlock_poll().unwrap();
+            polls += 1;
+            assert!(polls <= 50, "should unlock with 50 polls, got {polls}");
+            if poll.unlocked {
+                assert!(!poll.in_progress);
+                assert_eq!(poll.counter, 0);
+                assert_eq!(polls, 50);
+                break;
+            }
+        }
     }
 
     #[test]

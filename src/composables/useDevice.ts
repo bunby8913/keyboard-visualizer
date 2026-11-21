@@ -62,7 +62,7 @@ export function useDevice() {
 
   async function unlock(): Promise<void> {
     if (status.value.unlocked) return
-    unlockProgress.value = { unlocked: false, inProgress: true, counter: 0, keys: [] }
+    unlockProgress.value = { unlocked: false, inProgress: true, counter: 50, keys: [[0, 0], [0, 1]] }
     await unlockStart()
   }
 

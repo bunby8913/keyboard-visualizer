@@ -56,6 +56,14 @@ export function unlockStart(): Promise<void> {
   return invokeCmd<void>('unlock_start')
 }
 
+export function unlockCancel(): Promise<void> {
+  if (!isTauri()) {
+    mock.unlockCancel()
+    return Promise.resolve()
+  }
+  return invokeCmd<void>('unlock_cancel')
+}
+
 export function encodeAction(action: Action): Promise<KeyEntry> {
   if (!isTauri()) return Promise.resolve(mock.encodeAction(action))
   return invokeCmd<KeyEntry>('encode_action', { action })
