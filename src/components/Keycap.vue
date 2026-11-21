@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { KeyDescription } from '../lib/labels'
+import { resolveIcon } from '../lib/icons'
+const props = withDefaults(
+  defineProps<{
+    description: KeyDescription | null
+    pressed?: boolean
+    selected?: boolean
+    size?: 'lg' | 'sm'
+    accent?: string | null
+    dimmed?: boolean
+    transparent?: boolean
+    inherited?: boolean
+    modified?: boolean
+    compact?: boolean
+    coord?: string | null
+  }>(),
+  {
+    pressed: false,
+    selected: false,
+    size: 'lg',
+    accent: null,
+    dimmed: false,
+    transparent: false,
+    inherited: false,
+    modified: false,
+    compact: false,
+    coord: null,
+  },
+)
+
+const BADGE_TEXT: Record<string, string> = {
+  key: 'Key',
+  shortcut: 'Shortcut',
+  macro: 'Macro',
+  layer: 'Layer',
+  media: 'Media',
+  mouse: 'Mouse',
+  tapDance: 'TapDance',
+  empty: 'Empty',
+  transparent: 'Trns',
+  modifier: 'Mod',
+  other: 'Raw',
+}
+
+const BADGE_CLASS: Record<string, string> = {
+  shortcut: 't-shortcut',
+  macro: 't-macro',
+  layer: 't-layer',
+  media: 't-media',
+  tapDance: 't-tapdance',
+  empty: 't-empty',
+  transparent: 't-empty',
+}
+
+const badge = computed(() => {
+  const desc = props.description
+  if (!desc) return null
+  if (props.size === 'sm' || props.compact) return null
+  const text = BADGE_TEXT[desc.kind]
+  if (!text) return null
+  return { text, cls: BADGE_CLASS[desc.kind] ?? '' }
+})
+
+const icon = computed(() => resolveIcon(props.description?.icon ?? null))
+
+const showIcon = computed(() => {
+  if (!icon.value) return false
+  if (!props.compact) return true
+  const label = props.description?.label
+  return !label || label === '—'
+})
+
+const ariaLabel = computed(() => {
+  const desc = props.description
+  if (!desc) return 'unassigned key'
+  const parts = [desc.label]
+  if (desc.sub) parts.push(desc.sub)
+  if (props.coord) parts.push(props.coord)
+  return parts.join(', ')
+})
+
+const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
+</script>
+
+<template>
+  <button
+    type="button"
+    class="keycap"
+    :class="[
+      size === 'sm' ? 'kc-sm' : '',
+      compact ? 'k-compact' : '',
+      description?.kind === 'empty' ? 'k-empty' : '',
+      transparent || description?.kind === 'transparent' ? 'k-trns' : '',
+      inherited ? 'k-inherited' : '',
+      pressed ? 'k-pressed' : '',
+      selected ? 'k-selected' : '',
+      dimmed ? 'k-dim' : '',
+    ]"
+    :style="accent ? { '--kc-acc': accent } : {}"
+    :aria-label="ariaLabel"
+    :title="tooltip"
+    @click.stop
+  >
+    <span v-if="modified" class="mod-dot" aria-hidden="true"></span>
+    <span v-if="badge" class="t" :class="badge.cls">{{ badge.text }}</span>
+    <span v-if="showIcon" class="kc-icon" aria-hidden="true">
+      <component :is="icon" />
+    </span>
+    <span class="lbl">{{ description?.label ?? '—' }}</span>
+    <span v-if="!compact && description?.sub" class="sub">{{ description.sub }}</span>
+    <span v-if="coord && size === 'lg' && !compact" class="xy">{{ coord }}</span>
+  </button>
+</template>
+
+<style scoped>
+.k-compact .lbl {
+  font-size: 11px;
+}
+
+.k-compact .sub,
+.k-compact .t,
+.k-compact .xy {
+  display: none;
+}
+
+.mod-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--kc-acc, var(--accent));
+  box-shadow: 0 0 5px color-mix(in srgb, var(--kc-acc, var(--accent)) 60%, transparent);
+}
+</style>

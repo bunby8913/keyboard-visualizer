@@ -86,7 +86,6 @@ h2::before{content:""; width:4px; height:18px; border-radius:2px; background:var
 .live-body{display:flex; gap:18px; padding:16px; min-height:524px}
 .livelike{--acc:var(--l0)}
 .live-main{flex:1; min-width:0}
-.live-right{width:150px; flex:none; display:flex; flex-direction:column; align-items:center; gap:8px; padding-top:26px}
 .layerlist{width:150px; flex:none; display:flex; flex-direction:column; gap:4px}
 .lrow{display:flex; align-items:center; gap:8px; padding:6px 9px; border-radius:var(--r1); border:1px solid transparent; font-size:12.5px; color:var(--muted)}
 .lrow .ldot{width:9px; height:9px; border-radius:50%; flex:none}
@@ -107,18 +106,13 @@ h2::before{content:""; width:4px; height:18px; border-radius:2px; background:var
 .lockchip{color:var(--l2)}
 .statusstrip{border-top:1px solid var(--border); padding:8px 16px; font-size:11.5px; color:var(--muted); font-family:"JetBrains Mono", ui-monospace, monospace}
 .statusstrip b{color:var(--acc,var(--l0)); font-weight:600}
-.ltabs{display:flex; gap:8px; margin-bottom:12px}
+.ltabs{display:flex; gap:8px; margin-bottom:12px; align-items:center}
 .ltab{border:1px solid var(--border); background:var(--surface); color:var(--muted); font:inherit; font-size:11.5px; padding:4px 12px; border-radius:999px; cursor:pointer; display:inline-flex; gap:7px; align-items:center}
 .ltab .ldot{width:8px; height:8px; border-radius:50%}
 .ltab.on{color:var(--text); border-color:var(--acc,var(--l0)); background:var(--surface-2)}
 .stage{position:relative; height:398px}
 .stage-panel{position:absolute; inset:0; opacity:0; transition:opacity .15s ease; pointer-events:none}
 .stage-panel.on{opacity:1; pointer-events:auto}
-.encoder{display:flex; flex-direction:column; align-items:center; gap:8px}
-.knob{width:96px; height:96px; border-radius:50%; background:var(--surface-2); border:1px solid var(--border); box-shadow:inset 0 2px 6px rgba(0,0,0,.4); position:relative}
-.knob::after{content:""; position:absolute; top:7px; left:50%; width:3px; height:16px; border-radius:2px; background:var(--faint); transform:translateX(-50%)}
-.enc-rows{display:flex; gap:12px; font-family:"JetBrains Mono", ui-monospace, monospace; font-size:11px; color:var(--muted)}
-.enc-cap{font-size:10.5px; color:var(--faint)}
 .bullets{margin-top:16px; color:var(--muted); font-size:13px}
 .bullets li{margin:5px 0 5px 18px}
 .pair{display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap}
@@ -240,7 +234,15 @@ ol.miles{list-style:none; counter-reset:mi; display:flex; flex-direction:column;
 ol.miles li{counter-increment:mi; background:var(--surface); border:1px solid var(--border); border-radius:var(--r2); padding:10px 14px; font-size:13px; color:var(--muted); display:flex; gap:12px; align-items:baseline}
 ol.miles li::before{content:"M" counter(mi); font-family:"JetBrains Mono", ui-monospace, monospace; font-size:11px; color:var(--l0); border:1px solid var(--l0); border-radius:6px; padding:1px 7px; flex:none}
 ol.miles li b{color:var(--text); font-weight:600}
+ol.miles li.ckpt{counter-increment:none; color:var(--l2); background:transparent; border:1px dashed var(--l2)}
+ol.miles li.ckpt::before{content:"✓"; color:var(--l2); border-color:var(--l2)}
+@media (max-width:760px){.decgrid{grid-template-columns:1fr}}
 .qnote{background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--l2); border-radius:var(--r2); padding:14px 16px; color:var(--muted); font-size:13px; max-width:70ch}
+.decgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px 28px; font-size:13px; max-width:100%}
+.decgrid>div{border-bottom:1px solid var(--border); padding-bottom:9px}
+.decgrid dt{font-weight:600; color:var(--text); font-size:12.5px; margin-bottom:2px}
+.decgrid dd{color:var(--muted); margin:0}
+.decgrid .m{font-family:"JetBrains Mono", ui-monospace, monospace; font-size:12px}
 footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20px}
 @media (max-width:1100px){
   .layout{grid-template-columns:1fr; gap:20px}
@@ -272,13 +274,14 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
   <a href="#live">2 · Live view (Part 1)</a>
   <a href="#configure">3 · Configure view (Part 2)</a>
   <a href="#permissions">4 · Linux first-run</a>
-  <a href="#architecture">5 · Architecture</a>
-  <a href="#contracts">6 · Contracts (draft)</a>
-  <a href="#layerdetect">7 · Layer detection options</a>
-  <a href="#pipeline">8 · Write pipeline</a>
-  <a href="#platform">9 · Cross-platform notes</a>
-  <a href="#milestones">10 · Milestones</a>
-  <a href="#questions">11 · Open questions</a>
+  <a href="#decisions">5 · Decisions (v2)</a>
+  <a href="#architecture">6 · Architecture</a>
+  <a href="#contracts">7 · Contracts (draft)</a>
+  <a href="#layerdetect">8 · Layer detection options</a>
+  <a href="#pipeline">9 · Write pipeline</a>
+  <a href="#platform">10 · Cross-platform notes</a>
+  <a href="#milestones">11 · Milestones</a>
+  <a href="#questions">12 · Open questions</a>
 </nav>
 
 <main>
@@ -288,7 +291,7 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
   <h1>Padlet — macro pad visualizer &amp; configurator</h1>
   <p class="sub">Tauri 2 · Vue 3 · Vite · Rust — Linux &amp; macOS</p>
   <div class="chips">
-    <span class="chip"><i class="dot"></i>Design draft · awaiting answers</span>
+    <span class="chip"><i class="dot"></i>Design v2 · decisions locked</span>
     <span class="chip mono">sporewoh kowgary16 · 4×4 + encoder</span>
   </div>
 </header>
@@ -306,8 +309,13 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
     <tr><td>Interfaces</td><td><span class="m">input0</span> keyboard · <span class="m">input1</span> raw HID <span class="m">0xFF60/0x61</span> (Vial channel) · <span class="m">input2</span> mouse/consumer/system</td></tr>
     <tr><td>Vial security</td><td><span class="bad">currently LOCKED</span> — unlock needed for macro writes / matrix tester</td></tr>
     <tr><td>Linux permissions</td><td><span class="m">/dev/hidraw*</span> are <span class="m">root:root 0600</span> — <span class="warn">no udev rule installed yet</span></td></tr>
-    <tr><td>Firmware source</td><td><span class="bad">not found on this machine</span> (kowgary16 is not in upstream vial-qmk)</td></tr>
+    <tr><td>Firmware source</td><td><span class="m">ChrisChrisLoLo/vial-qmk</span>, branch <span class="m">sporewoh</span> · keyboards/sporewoh/kowgary16 (UID matches device)</td></tr>
+    <tr><td>MCU / bootloader</td><td><span class="m">ATmega32U4 · atmel-dfu</span> · flash <span class="m">27,518 / 28,672 B</span> used (~1.1 KB free)</td></tr>
+    <tr><td>Unlock combo</td><td>keys <span class="m">0,0 + 0,1</span></td></tr>
+    <tr><td>Bootloader entry</td><td>hold key <span class="m">0,0</span> while plugging in (Bootmagic)</td></tr>
+    <tr><td>Toolchain</td><td>build in <span class="m">qmkfm</span> Docker image (planned)</td></tr>
   </table>
+  <p class="sec-note" style="margin-top:12px">Encoder: present in the firmware definition but no knob installed — hidden in the UI.</p>
 </section>
 
 <!-- ===== 3. Live view ===== -->
@@ -339,10 +347,10 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
         <div class="lrow dim"><i class="ldot" style="background:var(--l8)"></i><span class="lname">Layer 8</span><span class="lcount">empty</span></div>
         <div class="lrow dim"><i class="ldot" style="background:var(--l9)"></i><span class="lname">Layer 9</span><span class="lcount">empty</span></div>
       </div>
-      <div class="live-main">
-        <div class="ltabs">
+      <div class="live-main">        <div class="ltabs">
           <button class="ltab on" data-stage="0" data-acc="#7c8cff"><i class="ldot" style="background:var(--l0)"></i>L0 Base</button>
           <button class="ltab" data-stage="1" data-acc="#2dd4bf"><i class="ldot" style="background:var(--l1)"></i>L1 Mods</button>
+          <button class="mini-btn" id="resetBtn" style="margin-left:auto">↺ Reset to Base</button>
         </div>
         <div class="stage" id="stage">
           <div class="stage-panel on" data-stage="0">
@@ -387,13 +395,6 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
           </div>
         </div>
       </div>
-      <div class="live-right">
-        <div class="encoder">
-          <div class="knob"></div>
-          <div class="enc-rows"><span>↺ —</span><span>↻ —</span></div>
-          <div class="enc-cap">Encoder 0</div>
-        </div>
-      </div>
     </div>
     <div class="statusstrip" id="liveStatus">Layer: <b>Base (L0)</b> · source: matrix monitor · last key 0,1 Paste</div>
   </div>
@@ -402,9 +403,11 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
     <ul class="bullets">
       <li>Grid labels come from the device keymap + Padlet profile labels</li>
       <li>Active layer is highlighted and the grid crossfades on change</li>
+      <li>Previewing: click a layer to preview it without changing the pad</li>
       <li>Transparent keys show what falls through</li>
-      <li>Optional: compact always-on-top HUD (see question list)</li>
+      <li>HUD: separate always-on-top window, always visible, draggable and resizable, no click-through. Later options: auto-hide after inactivity, global-shortcut toggle.</li>
     </ul>
+    <p class="pnote" style="margin-top:10px">Hyprland: window title "Padlet HUD" — user adds a float/pin window rule (instructions in README)</p>
     <div class="hud kc-sm">
       <div class="hud-name"><span>Mini HUD</span><b>L0 Base</b></div>
       <div class="keygrid" style="--ks:52px">
@@ -637,6 +640,27 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
   </div>
 </section>
 
+<!-- ===== Decisions v2 ===== -->
+<section id="decisions">
+  <h2>Decisions (v2)</h2>
+  <p class="sec-note">Locked after the first review round — these reshape sections 2–9 below.</p>
+  <dl class="decgrid">
+    <div><dt>Write path</dt><dd>Live Vial-protocol writes with a Review &amp; apply summary; no recompile for keymap edits</dd></div>
+    <div><dt>Layer detection v1</dt><dd>Matrix monitor + host simulation — needs one unlock per plug-in; the app never re-locks</dd></div>
+    <div><dt>Layer detection v2 · roadmap</dt><dd>Companion firmware — <span class="m">VIAL_INSECURE</span> (never locked) + custom raw-HID "get layer state" query (poll-only, no unsolicited reports); flashing via <span class="m">atmel-dfu</span> after automatic <span class="m">.vil</span> backup, restore after flash</dd></div>
+    <div><dt>Labels</dt><dd>Follow the running OS (⌘ on macOS, Ctrl/Super on Linux)</dd></div>
+    <div><dt>.vil import / export</dt><dd>Supported — keymap, encoders, macros, tap-dance, combos</dd></div>
+    <div><dt>Device support</dt><dd>Only kowgary16 for now</dd></div>
+    <div><dt>Linux udev rule</dt><dd>Installed by the user from instructions</dd></div>
+    <div><dt>Background</dt><dd>Tray icon (Waybar tray) — closing the main window hides it; the HUD stays</dd></div>
+    <div><dt>Autostart</dt><dd>None for now (future option)</dd></div>
+    <div><dt>Stale labels</dt><dd>If a key's keycode changes outside Padlet, its custom label is dropped</dd></div>
+    <div><dt>Profiles &amp; backups</dt><dd>Standard app config dir</dd></div>
+    <div><dt>Packaging &amp; look</dt><dd><span class="m">AppImage</span> (Linux) · Apple Silicon <span class="m">.app/.dmg</span> (macOS) · dark theme only · Lucide icons · name "Padlet"</dd></div>
+    <div><dt>Layers</dt><dd>All 10 layers can be named and colored</dd></div>
+  </dl>
+</section>
+
 <!-- ===== 6. Architecture ===== -->
 <section id="architecture">
   <h2>Architecture</h2>
@@ -676,7 +700,7 @@ footer{color:var(--faint); font-size:11.5px; margin-top:-30px; padding-bottom:20
     <div class="pathB">
       <h4>Optional · path B: companion firmware</h4>
       A vial-qmk keymap that pushes <span class="mono">layer_state</span> + key events over raw HID — exact layer tracking with no host simulation.<br><br>
-      Needs: firmware source · ARM/AVR toolchain · flashing. Currently <b style="color:var(--l9)">blocked: no source on this machine</b>.
+      Needs: firmware source (<span class="mono">ChrisChrisLoLo/vial-qmk</span>, branch sporewoh) · ARM/AVR toolchain · flashing. <b style="color:var(--l2)">v2 roadmap — not part of v1</b>.
     </div>
   </div>
 </section>
@@ -731,7 +755,7 @@ type Action =
   <p class="sec-note">How the Live view knows which layer is active. The device never reports it over plain HID, so this is the key design decision.</p>
   <div class="optcards">
     <div class="opt">
-      <span class="badge rec">Recommended</span>
+      <span class="badge rec">v1</span>
       <h4>A · Matrix monitor + host simulation</h4>
       <ul>
         <li>No reflash — works with the pad as-is</li>
@@ -741,12 +765,13 @@ type Action =
       </ul>
     </div>
     <div class="opt">
-      <span class="badge alt">Optional</span>
+      <span class="badge alt">Roadmap (v2)</span>
       <h4>B · Companion firmware</h4>
       <ul>
-        <li>Exact: firmware pushes layer_state + key events over raw HID</li>
-        <li>Requires firmware source, ARM/AVR toolchain, flashing</li>
-        <li>Currently blocked — no kowgary16 source available</li>
+        <li>Companion firmware built with <span class="m">VIAL_INSECURE</span> — never locked</li>
+        <li>Custom raw-HID "get layer state" query — poll-only, no unsolicited reports</li>
+        <li>Flashing via <span class="m">atmel-dfu</span> after automatic <span class="m">.vil</span> backup; restore after flash</li>
+        <li>Source known: <span class="m">ChrisChrisLoLo/vial-qmk</span>, branch sporewoh</li>
       </ul>
     </div>
     <div class="opt rejcard">
@@ -775,7 +800,7 @@ type Action =
     <div class="fstep"><span class="n">08</span>Live view refreshes</div>
   </div>
   <div class="altlane">
-    <span class="lane">Alt lane</span> Optional: generate keymap.c + vial.json <span class="fa">→</span> build with vial-qmk (<span class="mono">qmk compile</span>) <span class="fa">→</span> flash (bootloader) — only if firmware source is available
+    <span class="lane">Roadmap</span> companion firmware build (Docker <span class="mono">qmkfm/qmk_cli</span>) <span class="fa">→</span> backup <span class="mono">.vil</span> <span class="fa">→</span> flash via <span class="mono">atmel-dfu</span> (hold 0,0 while plugging in) <span class="fa">→</span> restore <span class="mono">.vil</span>
   </div>
 </section>
 
@@ -798,18 +823,20 @@ type Action =
   <h2>Milestones</h2>
   <ol class="miles">
     <li><b>Scaffold</b>&nbsp;+ device detection + permissions sheet</li>
-    <li><b>Vial read</b>&nbsp;+ keycode codec + Live grid</li>
-    <li><b>Matrix monitor</b>&nbsp;+ layer engine</li>
-    <li><b>Configure editor</b>&nbsp;+ draft/diff</li>
+    <li><b>Vial read</b>&nbsp;+ keycode codec + Live grid + HUD window + tray</li>
+    <li><b>Matrix monitor</b>&nbsp;+ layer engine + unlock flow</li>
+    <li><b>Configure editor</b>&nbsp;+ draft/review</li>
     <li><b>Apply/verify</b>&nbsp;+ backups / .vil</li>
-    <li><b>Polish</b>, HUD, packaging (AppImage/deb + macOS dmg)</li>
+    <li class="ckpt">User review checkpoint after M5 (first UI version)</li>
+    <li><b>Companion firmware</b>&nbsp;(v2 layer detection)</li>
+    <li><b>Polish</b>, auto-hide/shortcut HUD options, autostart option, packaging</li>
   </ol>
 </section>
 
 <!-- ===== 12. Open questions ===== -->
 <section id="questions">
   <h2>Open questions</h2>
-  <p class="qnote">See the question list delivered with this draft; answers will reshape sections 3–9.</p>
+  <p class="qnote" style="border-left-color:var(--l5)">Resolved — see <a href="#decisions" style="color:var(--l5)">Decisions (v2)</a>.</p>
 </section>
 
 <footer>Padlet · design draft · static artifact — no implementation yet</footer>
@@ -834,6 +861,9 @@ $$('.ltab').forEach(btn=>{
       :'Layer: <b>Base (L0)</b> · source: matrix monitor · last key 0,1 Paste';
   });
 });
+
+const resetBtn=$('#resetBtn');
+if(resetBtn){resetBtn.addEventListener('click',()=>$('.ltab[data-stage="0"]').click());}
 
 $$('#actChips .chip-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{

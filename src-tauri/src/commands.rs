@@ -1,0 +1,148 @@
+use std::path::PathBuf;
+
+use tauri::{AppHandle, Manager, State};
+
+use crate::device::worker::{Request, WorkerHandle};
+use crate::keycode;
+use crate::model::{
+    Action, ApplyReport, Change, DeviceStatus, KeyEntry, KeycodeInfo, LayerState, Profile, Snapshot,
+};
+
+#[tauri::command]
+pub async fn get_status(worker: State<'_, WorkerHandle>) -> Result<DeviceStatus, String> {
+    worker.ask(Request::Status).await
+}
+
+#[tauri::command]
+pub async fn get_snapshot(worker: State<'_, WorkerHandle>) -> Result<Option<Snapshot>, String> {
+    worker.ask(Request::Snapshot).await
+}
+
+#[tauri::command]
+pub async fn refresh_snapshot(worker: State<'_, WorkerHandle>) -> Result<Snapshot, String> {
+    worker.ask(Request::Refresh).await?
+}
+
+#[tauri::command]
+pub async fn get_layer_state(worker: State<'_, WorkerHandle>) -> Result<LayerState, String> {
+    worker.ask(Request::LayerState).await
+}
+
+#[tauri::command]
+pub async fn reset_layer_state(worker: State<'_, WorkerHandle>) -> Result<LayerState, String> {
+    worker.ask(Request::ResetLayer).await
+}
+
+#[tauri::command]
+pub async fn unlock_start(worker: State<'_, WorkerHandle>) -> Result<(), String> {
+    worker.ask(Request::Unlock).await?
+}
+
+#[tauri::command]
+pub async fn apply_changes(
+    worker: State<'_, WorkerHandle>,
+    device_uid: String,
+    changes: Vec<Change>,
+    backup: bool,
+) -> Result<ApplyReport, String> {
+    worker
+        .ask(|reply| Request::Apply {
+            device_uid,
+            changes,
+            backup,
+            reply,
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn export_vil(worker: State<'_, WorkerHandle>, path: String) -> Result<(), String> {
+    worker
+        .ask(|reply| Request::ExportVil {
+            path: PathBuf::from(path),
+            reply,
+        })
+        .await?
+}
+
+#[tauri::command]
+pub async fn import_vil(
+    worker: State<'_, WorkerHandle>,
+    path: String,
+) -> Result<ApplyReport, String> {
+    worker
+        .ask(|reply| Request::ImportVil {
+            path: PathBuf::from(path),
+            reply,
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn get_profile(worker: State<'_, WorkerHandle>) -> Result<Profile, String> {
+    worker.ask(Request::Profile).await
+}
+
+#[tauri::command]
+pub async fn save_profile(
+    worker: State<'_, WorkerHandle>,
+    profile: Profile,
+) -> Result<Profile, String> {
+    worker
+        .ask(|reply| Request::SaveProfile { profile, reply })
+        .await?
+}
+
+#[tauri::command]
+pub async fn encode_action(action: Action) -> Result<KeyEntry, String> {
+    keycode::encode(&action)
+        .map(keycode::entry)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn keycode_catalog(worker: State<'_, WorkerHandle>) -> Result<Vec<KeycodeInfo>, String> {
+    let mut entries = keycode::catalog();
+    if let Some(snapshot) = worker.ask(Request::Snapshot).await? {
+        for index in 0..snapshot.macro_count {
+            entries.push(KeycodeInfo {
+                qmk: format!("M{index}"),
+                raw: 0x7700 | u16::from(index),
+                group: crate::model::KeyGroup::Other,
+                aliases: Vec::new(),
+            });
+        }
+        for index in 0..snapshot.tap_dances.len() as u8 {
+            entries.push(KeycodeInfo {
+                qmk: format!("TD({index})"),
+                raw: 0x5700 | u16::from(index),
+                group: crate::model::KeyGroup::Other,
+                aliases: Vec::new(),
+            });
+        }
+    }
+    Ok(entries)
+}
+
+#[tauri::command]
+pub async fn backups_dir(app: AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())?
+        .join("backups");
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn set_hud_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    let window = app
+        .get_webview_window("hud")
+        .ok_or_else(|| "HUD window is not available".to_string())?;
+    if visible {
+        window.show().map_err(|error| error.to_string())
+    } else {
+        window.hide().map_err(|error| error.to_string())
+    }
+}
