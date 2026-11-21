@@ -8,6 +8,7 @@ import type {
   KeycodeInfo,
   LayerState,
   Profile,
+  Settings,
   Snapshot,
   UnlockProgress,
   PressedKeys,
@@ -120,6 +121,16 @@ export function rebootBootloader(): Promise<{ backupPath: string }> {
   return invokeCmd<{ backupPath: string }>('reboot_bootloader')
 }
 
+export function getSettings(): Promise<Settings> {
+  if (!isTauri()) return Promise.resolve(mock.getSettings())
+  return invokeCmd<Settings>('get_settings')
+}
+
+export function saveSettings(settings: Settings): Promise<Settings> {
+  if (!isTauri()) return Promise.resolve(mock.saveSettings(settings))
+  return invokeCmd<Settings>('save_settings', { settings })
+}
+
 type EventPayloadMap = {
   'device://status': DeviceStatus
   'device://snapshot': Snapshot
@@ -128,6 +139,7 @@ type EventPayloadMap = {
   'device://unlock': UnlockProgress
   'apply://progress': ApplyProgress
   'profile://changed': Profile
+  'settings://changed': Settings
 }
 
 export type EventName = keyof EventPayloadMap
@@ -145,6 +157,7 @@ export function onEvent<K extends EventName>(
       'device://unlock': mock.onUnlock,
       'apply://progress': mock.onApplyProgress,
       'profile://changed': mock.onProfileChanged,
+      'settings://changed': mock.onSettingsChanged,
     }
     const subscribe = subs[event] as unknown as (h: (p: EventPayloadMap[K]) => void) => () => void
     return Promise.resolve(subscribe(handler))

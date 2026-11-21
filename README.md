@@ -86,6 +86,16 @@ Reload with `hyprctl reload`.
 
 For the tray icon, make sure Waybar's tray module is enabled — it must be listed in `modules-right` (e.g. `"tray"`). It already is on the dev machine.
 
+## Display settings
+
+Keycap text on high-DPI displays (e.g. 2256×1504 at scale 1) can look small, so Padlet lets you set the sizes yourself — gear icon in the top bar → **Display**:
+
+- **Key text size** (80–200 %, step 10) — scales all keycap text in the Live view and Configure (labels, sub-labels, badges, coords, icons). Default 100 %.
+- **HUD text size** (80–200 %, step 10) — the same scaling inside the HUD overlay. Default 100 %.
+- **HUD key size** (40–96 px, step 2) — the size of one key cell in the HUD; the HUD window resizes itself to fit. Default 54 px.
+
+Changes preview live while you drag the sliders and are saved automatically; both windows pick them up instantly. **Reset to defaults** restores 100 % / 100 % / 54 px. Keyboard shortcuts in the main window: **Ctrl/Cmd + `=` / `-`** raise/lower the key text size by 10 %, **Ctrl/Cmd + `0`** resets it (ignored while typing in a field or recording a shortcut). A tiny preview keycap in the popover shows the chosen key text size.
+
 ## Usage
 
 - **Unlock** — the pad ships Vial-locked. In Padlet, hit the "Locked" chip, press **Start**, and hold the two highlighted keys (**0,0 and 0,1**) for about 10 seconds. While unlocking the keyboard **ignores all keys** (nothing types, including the held keys), releasing early restarts the count, and there is no software cancel — **replug the keyboard to abort** (Padlet's Stop button tells you the same). Once unlocked it stays unlocked until the keyboard is unplugged, and Padlet never re-locks it. Unlocking is required for live key presses and for writing macros.

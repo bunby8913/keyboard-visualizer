@@ -105,3 +105,5 @@ export interface Profile {
   keys: Record<string, KeyMeta>;
   macroNames: Record<string, string>;
 }
+
+export interface Settings { keyTextScale: number; hudTextScale: number; hudKeySize: number }

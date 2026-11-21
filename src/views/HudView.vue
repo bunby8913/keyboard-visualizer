@@ -3,13 +3,16 @@ import { computed, watch } from 'vue'
 import { Grip } from '@lucide/vue'
 import { useDevice } from '../composables/useDevice'
 import { useProfile } from '../composables/useProfile'
+import { useSettings } from '../composables/useSettings'
 import KeyGrid from '../components/KeyGrid.vue'
 
 const { status, snapshot, layerState, pressed, init } = useDevice()
 const { profile, init: initProfile } = useProfile()
+const { settings, init: initSettings } = useSettings()
 
 void init()
 void initProfile()
+void initSettings()
 
 const displayed = computed(() => layerState.value.active)
 
@@ -77,7 +80,7 @@ async function startResize(): Promise<void> {
 </script>
 
 <template>
-  <div class="hud-page">
+  <div class="hud-page" :style="{ '--key-text-scale': settings.hudTextScale }">
     <div class="hud-panel">
       <div class="hud-header" data-tauri-drag-region>
         <i

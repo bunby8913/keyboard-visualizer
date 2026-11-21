@@ -1,13 +1,14 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::device::worker::{Request, WorkerHandle};
 use crate::keycode;
 use crate::model::{
     Action, ApplyReport, Change, DeviceStatus, KeyEntry, KeycodeInfo, LayerState, Profile,
-    RebootReport, Snapshot,
+    RebootReport, Settings, Snapshot,
 };
+use crate::settings::SettingsState;
 
 #[tauri::command]
 pub async fn get_status(worker: State<'_, WorkerHandle>) -> Result<DeviceStatus, String> {
@@ -82,6 +83,34 @@ pub async fn import_vil(
             reply,
         })
         .await
+}
+
+#[tauri::command]
+pub async fn get_settings(state: State<'_, SettingsState>) -> Result<Settings, String> {
+    Ok(state.get())
+}
+
+#[tauri::command]
+pub async fn save_settings(
+    app: AppHandle,
+    state: State<'_, SettingsState>,
+    worker: State<'_, WorkerHandle>,
+    settings: Settings,
+) -> Result<Settings, String> {
+    let settings = settings.clamped();
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())?;
+    crate::settings::save(&dir, &settings).map_err(|error| error.to_string())?;
+    let previous = state.set(settings);
+    let _ = app.emit("settings://changed", &settings);
+    if previous.hud_key_size != settings.hud_key_size {
+        if let Ok(Some(snapshot)) = worker.ask(Request::Snapshot).await {
+            crate::fit_hud(&app, snapshot.rows, snapshot.cols);
+        }
+    }
+    Ok(settings)
 }
 
 #[tauri::command]

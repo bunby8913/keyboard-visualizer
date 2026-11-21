@@ -150,7 +150,7 @@ const displayLabel = computed(() => (props.description?.label ?? '—').replace(
 }
 
 .keycap .lbl {
-  font-size: clamp(15px, 26cqi, 24px);
+  font-size: calc(clamp(15px, 26cqi, 24px) * var(--key-text-scale, 1));
   font-weight: 600;
   line-height: 1.1;
   white-space: normal;
@@ -161,7 +161,7 @@ const displayLabel = computed(() => (props.description?.label ?? '—').replace(
 }
 
 .keycap .sub {
-  font-size: clamp(11px, 11cqi, 14px);
+  font-size: calc(clamp(11px, 11cqi, 14px) * var(--key-text-scale, 1));
 }
 
 .keycap > .t {
@@ -170,7 +170,7 @@ const displayLabel = computed(() => (props.description?.label ?? '—').replace(
   grid-column: 1;
   justify-self: start;
   padding: 6px 0 0 8px;
-  font-size: clamp(10px, 9cqi, 12px);
+  font-size: calc(clamp(10px, 9cqi, 12px) * var(--key-text-scale, 1));
 }
 
 .keycap > .xy {
@@ -179,12 +179,12 @@ const displayLabel = computed(() => (props.description?.label ?? '—').replace(
   grid-column: 1;
   justify-self: end;
   padding: 0 8px 5px 0;
-  font-size: clamp(10px, 9cqi, 12px);
+  font-size: calc(clamp(10px, 9cqi, 12px) * var(--key-text-scale, 1));
 }
 
 .kc-icon svg {
-  width: clamp(14px, 18cqi, 24px);
-  height: clamp(14px, 18cqi, 24px);
+  width: calc(clamp(14px, 18cqi, 24px) * var(--key-text-scale, 1));
+  height: calc(clamp(14px, 18cqi, 24px) * var(--key-text-scale, 1));
 }
 
 @container (width < 84px) {
@@ -194,8 +194,8 @@ const displayLabel = computed(() => (props.description?.label ?? '—').replace(
   }
 }
 
-.k-compact .lbl {
-  font-size: clamp(13px, 31cqi, 22px);
+.keycap.k-compact .lbl {
+  font-size: calc(clamp(13px, 31cqi, 22px) * var(--key-text-scale, 1));
   font-weight: 600;
   line-height: 1.1;
   white-space: normal;

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Lock, LockOpen, Cpu } from '@lucide/vue'
+import { Lock, LockOpen, Cpu, Settings } from '@lucide/vue'
 import { useDevice } from '../composables/useDevice'
 import UnlockDialog from './UnlockDialog.vue'
+import SettingsPopover from './SettingsPopover.vue'
 
 const { status } = useDevice()
 
 const showUnlock = ref(false)
+const showSettings = ref(false)
 
 const deviceText = computed(() => {
   const st = status.value
@@ -68,6 +70,46 @@ const dotClass = computed(() => {
       <LockOpen v-else aria-hidden="true" />
       {{ status.unlocked ? 'Unlocked' : 'Locked' }}
     </button>
+    <div class="settings-wrap">
+      <button
+        type="button"
+        class="iconbtn-gear"
+        aria-label="Display settings"
+        aria-haspopup="dialog"
+        :aria-expanded="showSettings"
+        @click="showSettings = !showSettings"
+      >
+        <Settings aria-hidden="true" />
+      </button>
+      <SettingsPopover v-if="showSettings" @close="showSettings = false" />
+    </div>
     <UnlockDialog v-if="showUnlock" @close="showUnlock = false" />
   </header>
 </template>
+
+<style scoped>
+.settings-wrap {
+  position: relative;
+  flex: none;
+}
+
+.iconbtn-gear {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: var(--r1);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.iconbtn-gear:hover {
+  color: var(--text);
+}
+
+.iconbtn-gear svg {
+  width: 14px;
+  height: 14px;
+}
+</style>

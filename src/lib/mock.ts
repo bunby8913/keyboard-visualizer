@@ -9,6 +9,7 @@ import type {
   MacroStep,
   Mod,
   Profile,
+  Settings,
   Snapshot,
 } from './types'
 import { fixtureProfile, fixtureSnapshot, minipegProfile, minipegSnapshot } from './fixture'
@@ -36,6 +37,7 @@ let status: DeviceStatus = {
   message: null,
 }
 let disconnected = false
+let settings: Settings = { keyTextScale: 1, hudTextScale: 1, hudKeySize: 54 }
 
 if (MOCK_STATE) {
   status = {
@@ -407,6 +409,17 @@ export const mock = {
     }
     emit('device://status', status)
     return { backupPath }
+  },
+  getSettings(): Settings {
+    return settings
+  },
+  saveSettings(next: Settings): Settings {
+    settings = next
+    emit('settings://changed', settings)
+    return settings
+  },
+  onSettingsChanged(handler: (payload: Settings) => void): () => void {
+    return subscribeTyped('settings://changed', handler)
   },
   onStatus(handler: (payload: DeviceStatus) => void): () => void {
     return subscribeTyped('device://status', handler)

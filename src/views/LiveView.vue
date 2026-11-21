@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useDevice } from '../composables/useDevice'
 import { useProfile } from '../composables/useProfile'
 import { useDraft } from '../composables/useDraft'
+import { useSettings } from '../composables/useSettings'
 import { resolveKey } from '../lib/keymap'
 import { describeAction, detectOs } from '../lib/labels'
 import LayerList from '../components/LayerList.vue'
@@ -12,13 +13,14 @@ import EmptyState from '../components/EmptyState.vue'
 
 const { status, snapshot, layerState, pressed, lastPressed, init, resetLayer } = useDevice()
 const { profile, init: initProfile } = useProfile()
+const draft = useDraft()
+const { settings, init: initSettings } = useSettings()
 
 void init()
 void initProfile()
+void initSettings()
 
 const previewLayer = ref<number | null>(null)
-
-const draft = useDraft()
 
 watch(draft.draftUid, () => {
   previewLayer.value = null
@@ -157,7 +159,7 @@ const plugText = computed(() => `Plug in ${status.value.deviceName ?? 'your keyb
 </script>
 
 <template>
-  <div class="live-view">
+  <div class="live-view" :style="{ '--key-text-scale': settings.keyTextScale }">
     <div v-if="status.state === 'permissionDenied'" class="center-wrap">
       <PermissionSheet />
     </div>

@@ -6,6 +6,7 @@ import { isTauri, exportVil, importVil, backupsDir } from '../lib/api'
 import { useDevice } from '../composables/useDevice'
 import { useProfile } from '../composables/useProfile'
 import { useDraft } from '../composables/useDraft'
+import { useSettings } from '../composables/useSettings'
 import { useConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
 import LayerList from '../components/LayerList.vue'
@@ -17,11 +18,13 @@ import BootloaderDialog from '../components/BootloaderDialog.vue'
 const { status, snapshot, layerState, init } = useDevice()
 const { profile, init: initProfile } = useProfile()
 const draft = useDraft()
+const { settings, init: initSettings } = useSettings()
 const { confirm } = useConfirm()
 const { toast } = useToast()
 
 void init()
 void initProfile()
+void initSettings()
 
 const editingLayer = ref(0)
 const selected = ref<{ row: number; col: number } | null>(null)
@@ -281,7 +284,7 @@ async function rebootToBootloader(): Promise<void> {
 </script>
 
 <template>
-  <div class="cfg-view">
+  <div class="cfg-view" :style="{ '--key-text-scale': settings.keyTextScale }">
     <div v-if="!snapshot" class="cfg-empty">
       <div class="empty-state">
         <div class="title">No keyboard connected</div>

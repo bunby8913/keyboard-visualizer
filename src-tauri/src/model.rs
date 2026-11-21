@@ -247,6 +247,42 @@ pub struct RebootReport {
     pub backup_path: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub key_text_scale: f32,
+    pub hud_text_scale: f32,
+    pub hud_key_size: u16,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            key_text_scale: 1.0,
+            hud_text_scale: 1.0,
+            hud_key_size: 54,
+        }
+    }
+}
+
+fn clamp_scale(value: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(0.8, 2.0)
+    } else {
+        1.0
+    }
+}
+
+impl Settings {
+    pub fn clamped(self) -> Self {
+        Self {
+            key_text_scale: clamp_scale(self.key_text_scale),
+            hud_text_scale: clamp_scale(self.hud_text_scale),
+            hud_key_size: self.hud_key_size.clamp(40, 96),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayerMeta {
@@ -546,6 +582,10 @@ mod tests {
             })
             .unwrap(),
             json!({"backupPath": "/tmp/preflash.vil"})
+        );
+        assert_eq!(
+            serde_json::to_value(Settings::default()).unwrap(),
+            json!({"keyTextScale": 1.0, "hudTextScale": 1.0, "hudKeySize": 54})
         );
     }
 

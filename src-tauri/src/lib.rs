@@ -5,6 +5,7 @@ pub mod keycode;
 mod layer;
 pub mod model;
 mod profile;
+mod settings;
 pub mod vial;
 pub mod vil;
 
@@ -22,7 +23,22 @@ struct TrayState {
 }
 
 #[derive(Default)]
-struct HudFit(Mutex<Option<(u8, u8)>>);
+struct HudFit(Mutex<Option<(u8, u8, u16)>>);
+
+impl HudFit {
+    fn should_apply(&self, rows: u8, cols: u8, cell: u16) -> bool {
+        let Ok(mut last) = self.0.lock() else {
+            return false;
+        };
+        let key = (rows, cols, cell);
+        if *last == Some(key) {
+            false
+        } else {
+            *last = Some(key);
+            true
+        }
+    }
+}
 
 fn create_hud(
     app: &AppHandle,
@@ -48,29 +64,25 @@ fn create_hud(
     Ok(())
 }
 
-fn hud_geometry(rows: u8, cols: u8) -> (f64, f64, f64, f64) {
+fn hud_geometry(rows: u8, cols: u8, cell: u16) -> (f64, f64, f64, f64) {
     let rows = u32::from(rows);
     let cols = u32::from(cols);
-    let width = f64::from(cols * 54 + cols.saturating_sub(1) * 6 + 16);
-    let height = f64::from(rows * 54 + rows.saturating_sub(1) * 6 + 16 + 26);
-    let min_width = f64::from(cols * 36);
-    let min_height = f64::from(rows * 36 + 42);
+    let cell = u32::from(cell);
+    let width = f64::from(cols * cell + cols.saturating_sub(1) * 6 + 16);
+    let height = f64::from(rows * cell + rows.saturating_sub(1) * 6 + 16 + 26);
+    let min_cell = (cell * 2 / 3).max(30);
+    let min_width = f64::from(cols * min_cell);
+    let min_height = f64::from(rows * min_cell + 42);
     (width, height, min_width, min_height)
 }
 
 pub(crate) fn fit_hud(app: &AppHandle, rows: u8, cols: u8) {
-    let state = app.state::<HudFit>();
-    {
-        let Ok(mut last) = state.0.lock() else {
-            return;
-        };
-        if *last == Some((rows, cols)) {
-            return;
-        }
-        *last = Some((rows, cols));
+    let cell = app.state::<settings::SettingsState>().get().hud_key_size;
+    if !app.state::<HudFit>().should_apply(rows, cols, cell) {
+        return;
     }
 
-    let (width, height, min_width, min_height) = hud_geometry(rows, cols);
+    let (width, height, min_width, min_height) = hud_geometry(rows, cols, cell);
     let handle = app.clone();
     std::thread::spawn(move || {
         let existing = handle.get_webview_window("hud");
@@ -121,7 +133,14 @@ pub fn run() {
         .setup(|app| {
             app.manage(HudFit::default());
 
-            let (width, height, min_width, min_height) = hud_geometry(4, 4);
+            let dir = app
+                .path()
+                .app_config_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("padlet"));
+            app.manage(settings::SettingsState::new(settings::load(&dir)));
+            let cell = app.state::<settings::SettingsState>().get().hud_key_size;
+
+            let (width, height, min_width, min_height) = hud_geometry(4, 4, cell);
             create_hud(app.handle(), width, height, min_width, min_height, true)?;
 
             app.manage(device::worker::start(app.handle().clone()));
@@ -189,6 +208,8 @@ pub fn run() {
             commands::keycode_catalog,
             commands::backups_dir,
             commands::set_hud_visible,
+            commands::get_settings,
+            commands::save_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Padlet");
@@ -196,11 +217,27 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::hud_geometry;
+    use super::{hud_geometry, HudFit};
 
     #[test]
     fn hud_geometry_matches_cell_layout() {
-        assert_eq!(hud_geometry(4, 12), (730.0, 276.0, 432.0, 186.0));
-        assert_eq!(hud_geometry(4, 4), (250.0, 276.0, 144.0, 186.0));
+        assert_eq!(hud_geometry(4, 12, 54), (730.0, 276.0, 432.0, 186.0));
+        assert_eq!(hud_geometry(4, 4, 54), (250.0, 276.0, 144.0, 186.0));
+    }
+
+    #[test]
+    fn hud_geometry_uses_custom_cell_size() {
+        assert_eq!(hud_geometry(4, 12, 60), (802.0, 300.0, 480.0, 202.0));
+        assert_eq!(hud_geometry(4, 4, 40), (194.0, 220.0, 120.0, 162.0));
+    }
+
+    #[test]
+    fn hud_fit_memo_includes_cell_size() {
+        let fit = HudFit::default();
+        assert!(fit.should_apply(4, 12, 54));
+        assert!(!fit.should_apply(4, 12, 54));
+        assert!(fit.should_apply(4, 12, 60));
+        assert!(!fit.should_apply(4, 12, 60));
+        assert!(fit.should_apply(4, 4, 60));
     }
 }
