@@ -72,6 +72,11 @@ const showIcon = computed(() => {
   return !label || label === '—'
 })
 
+const iconNeedsRoom = computed(() => {
+  const label = props.description?.label
+  return Boolean(label) && label !== '—'
+})
+
 const ariaLabel = computed(() => {
   const desc = props.description
   if (!desc) return 'unassigned key'
@@ -105,16 +110,66 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
   >
     <span v-if="modified" class="mod-dot" aria-hidden="true"></span>
     <span v-if="badge" class="t" :class="badge.cls">{{ badge.text }}</span>
-    <span v-if="showIcon" class="kc-icon" aria-hidden="true">
-      <component :is="icon" />
+    <span class="kc-body">
+      <span v-if="showIcon" class="kc-icon" :class="iconNeedsRoom ? 'kc-icon-whenroom' : ''" aria-hidden="true">
+        <component :is="icon" />
+      </span>
+      <span class="lbl">{{ description?.label ?? '—' }}</span>
+      <span v-if="!compact && description?.sub" class="sub">{{ description.sub }}</span>
     </span>
-    <span class="lbl">{{ description?.label ?? '—' }}</span>
-    <span v-if="!compact && description?.sub" class="sub">{{ description.sub }}</span>
     <span v-if="coord && size === 'lg' && !compact" class="xy">{{ coord }}</span>
   </button>
 </template>
 
 <style scoped>
+.keycap {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  justify-items: stretch;
+  align-content: stretch;
+  justify-content: stretch;
+  gap: 0;
+  container-type: inline-size;
+}
+
+.keycap > .t {
+  position: static;
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: start;
+  padding: 6px 0 0 8px;
+}
+
+.kc-body {
+  grid-row: 2;
+  grid-column: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 3px;
+}
+
+.keycap > .xy {
+  position: static;
+  grid-row: 3;
+  grid-column: 1;
+  justify-self: end;
+  padding: 0 8px 5px 0;
+}
+
+@container (width < 84px) {
+  .kc-icon-whenroom,
+  .sub {
+    display: none;
+  }
+}
+
 .k-compact .lbl {
   font-size: 11px;
 }
@@ -123,6 +178,10 @@ const tooltip = computed(() => (props.compact ? ariaLabel.value : undefined))
 .k-compact .t,
 .k-compact .xy {
   display: none;
+}
+
+.k-compact .kc-body {
+  padding: 0 2px;
 }
 
 .mod-dot {
