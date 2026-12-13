@@ -32,7 +32,10 @@ impl SettingsState {
     }
 
     pub fn get(&self) -> Settings {
-        *self.0.lock().unwrap_or_else(|poison| poison.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clone()
     }
 
     pub fn set(&self, settings: Settings) -> Settings {
@@ -44,6 +47,7 @@ impl SettingsState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::HudShowMode;
     use std::path::PathBuf;
 
     fn temp_dir(name: &str) -> PathBuf {
@@ -60,7 +64,10 @@ mod tests {
         assert_eq!(settings.key_text_scale, 1.0);
         assert_eq!(settings.hud_text_scale, 1.0);
         assert_eq!(settings.hud_key_size, 54);
-        assert_eq!(settings.clamped(), settings);
+        assert!(settings.key_press_animation);
+        assert_eq!(settings.hud_show_mode, HudShowMode::Always);
+        assert!(settings.hud_apps.is_empty());
+        assert_eq!(settings.clone().clamped(), settings);
     }
 
     #[test]
@@ -69,6 +76,7 @@ mod tests {
             key_text_scale: 0.1,
             hud_text_scale: 0.2,
             hud_key_size: 10,
+            ..Settings::default()
         }
         .clamped();
         assert_eq!(low.key_text_scale, 0.8);
@@ -79,6 +87,7 @@ mod tests {
             key_text_scale: 4.0,
             hud_text_scale: 9.0,
             hud_key_size: 500,
+            ..Settings::default()
         }
         .clamped();
         assert_eq!(high.key_text_scale, 2.0);
@@ -89,10 +98,37 @@ mod tests {
             key_text_scale: f32::NAN,
             hud_text_scale: f32::INFINITY,
             hud_key_size: 54,
+            ..Settings::default()
         }
         .clamped();
         assert_eq!(invalid.key_text_scale, 1.0);
         assert_eq!(invalid.hud_text_scale, 1.0);
+    }
+
+    #[test]
+    fn hud_apps_are_normalized() {
+        let mut apps = vec![
+            "  Blender ".to_string(),
+            String::new(),
+            "   ".to_string(),
+            "blender".to_string(),
+            "Godot".to_string(),
+            "godot".to_string(),
+            format!("  {}  ", "g".repeat(100)),
+        ];
+        for index in 0..40 {
+            apps.push(format!("App {index}"));
+        }
+        let settings = Settings {
+            hud_apps: apps,
+            ..Settings::default()
+        }
+        .clamped();
+
+        assert_eq!(settings.hud_apps[0], "Blender");
+        assert_eq!(settings.hud_apps[1], "Godot");
+        assert_eq!(settings.hud_apps[2], "g".repeat(64));
+        assert_eq!(settings.hud_apps.len(), 32);
     }
 
     #[test]
@@ -104,7 +140,31 @@ mod tests {
         assert_eq!(load(&dir), Settings::default());
 
         fs::write(dir.join(SETTINGS_FILE), r#"{"keyTextScale": 9}"#).unwrap();
-        assert_eq!(load(&dir), Settings::default());
+        let parsed = load(&dir);
+        assert_eq!(parsed.key_text_scale, 2.0);
+        assert_eq!(parsed.hud_text_scale, 1.0);
+        assert_eq!(parsed.hud_key_size, 54);
+        assert!(parsed.key_press_animation);
+        assert_eq!(parsed.hud_show_mode, HudShowMode::Always);
+        assert!(parsed.hud_apps.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_format_file_keeps_known_values_and_new_defaults() {
+        let dir = temp_dir("old-format");
+        fs::write(
+            dir.join(SETTINGS_FILE),
+            r#"{"keyTextScale": 1.4, "hudTextScale": 1.2, "hudKeySize": 60}"#,
+        )
+        .unwrap();
+        let parsed = load(&dir);
+        assert_eq!(parsed.key_text_scale, 1.4);
+        assert_eq!(parsed.hud_text_scale, 1.2);
+        assert_eq!(parsed.hud_key_size, 60);
+        assert!(parsed.key_press_animation);
+        assert_eq!(parsed.hud_show_mode, HudShowMode::Always);
+        assert!(parsed.hud_apps.is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -115,6 +175,9 @@ mod tests {
             key_text_scale: 1.3,
             hud_text_scale: 1.6,
             hud_key_size: 72,
+            key_press_animation: false,
+            hud_show_mode: HudShowMode::AppVisible,
+            hud_apps: vec!["blender".to_string(), "godot".to_string()],
         }
         .clamped();
         save(&dir, &settings).unwrap();
@@ -131,8 +194,9 @@ mod tests {
             key_text_scale: 1.2,
             hud_text_scale: 1.4,
             hud_key_size: 60,
+            ..Settings::default()
         };
-        assert_eq!(state.set(next), Settings::default());
+        assert_eq!(state.set(next.clone()), Settings::default());
         assert_eq!(state.get(), next);
     }
 }

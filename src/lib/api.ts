@@ -12,6 +12,7 @@ import type {
   Snapshot,
   UnlockProgress,
   PressedKeys,
+  OpenWindows,
 } from './types'
 import { mock } from './mock'
 
@@ -129,6 +130,11 @@ export function getSettings(): Promise<Settings> {
 export function saveSettings(settings: Settings): Promise<Settings> {
   if (!isTauri()) return Promise.resolve(mock.saveSettings(settings))
   return invokeCmd<Settings>('save_settings', { settings })
+}
+
+export function listOpenWindows(): Promise<OpenWindows> {
+  if (!isTauri()) return Promise.resolve(mock.listOpenWindows())
+  return invokeCmd<OpenWindows>('list_open_windows')
 }
 
 type EventPayloadMap = {

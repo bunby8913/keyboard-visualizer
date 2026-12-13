@@ -2,7 +2,14 @@ import { ref } from 'vue'
 import type { Settings } from '../lib/types'
 import { getSettings, saveSettings, onEvent } from '../lib/api'
 
-const DEFAULTS: Settings = { keyTextScale: 1, hudTextScale: 1, hudKeySize: 54 }
+const DEFAULTS: Settings = {
+  keyTextScale: 1,
+  hudTextScale: 1,
+  hudKeySize: 54,
+  keyPressAnimation: true,
+  hudShowMode: 'always',
+  hudApps: [],
+}
 
 const settings = ref<Settings>({ ...DEFAULTS })
 

@@ -8,6 +8,7 @@ mod profile;
 mod settings;
 pub mod vial;
 pub mod vil;
+pub mod window_watch;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -143,6 +144,8 @@ pub fn run() {
             let (width, height, min_width, min_height) = hud_geometry(4, 4, cell);
             create_hud(app.handle(), width, height, min_width, min_height, true)?;
 
+            app.manage(window_watch::start(app.handle().clone()));
+
             app.manage(device::worker::start(app.handle().clone()));
 
             if let Some(main) = app.get_webview_window("main") {
@@ -208,6 +211,7 @@ pub fn run() {
             commands::keycode_catalog,
             commands::backups_dir,
             commands::set_hud_visible,
+            commands::list_open_windows,
             commands::get_settings,
             commands::save_settings,
         ])

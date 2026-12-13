@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { KeyGroup } from '../lib/types'
+import type { KeycodeInfo, KeyGroup } from '../lib/types'
 import { canonical, catalog, loadCatalog } from '../lib/keycodes'
 import { friendlyKeyName, detectOs } from '../lib/labels'
 
@@ -23,6 +23,12 @@ const os = detectOs()
 const search = ref('')
 const loaded = ref(false)
 
+function optionLabel(info: KeycodeInfo): string {
+  const name = friendlyKeyName(info.qmk, os)
+  if (info.group !== 'modifier') return name
+  return `${info.qmk.startsWith('KC_R') ? 'Right' : 'Left'} ${name}`
+}
+
 onMounted(async () => {
   await loadCatalog()
   loaded.value = true
@@ -33,8 +39,11 @@ const filtered = computed(() => {
   const groupSet = new Set(props.groups)
   return catalog.value.filter((info) => {
     if (!groupSet.has(info.group)) return false
+    // The catalog also groups shortcut templates and one-shot actions under modifiers.
+    if (info.group === 'modifier' && (info.raw < 0xe0 || info.raw > 0xe7)) return false
     if (!q) return true
     if (info.qmk.toLowerCase().includes(q)) return true
+    if (optionLabel(info).toLowerCase().includes(q)) return true
     return info.aliases.some((a) => a.toLowerCase().includes(q))
   })
 })
@@ -78,7 +87,7 @@ function pick(code: string): void {
           :aria-selected="canonical(item.qmk) === modelValue"
           @click="pick(item.qmk)"
         >
-          <span class="kitem-label">{{ friendlyKeyName(item.qmk, os) }}</span>
+          <span class="kitem-label">{{ optionLabel(item) }}</span>
           <span class="kitem-code">{{ item.qmk }}</span>
         </button>
       </div>

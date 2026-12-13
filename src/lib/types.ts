@@ -106,4 +106,17 @@ export interface Profile {
   macroNames: Record<string, string>;
 }
 
-export interface Settings { keyTextScale: number; hudTextScale: number; hudKeySize: number }
+export type HudShowMode = 'always' | 'appFocused' | 'appVisible'
+
+export interface Settings {
+  keyTextScale: number
+  hudTextScale: number
+  hudKeySize: number
+  keyPressAnimation: boolean
+  hudShowMode: HudShowMode
+  hudApps: string[]
+}
+
+export interface OpenWindow { appClass: string; title: string }
+
+export interface OpenWindows { backend: 'hyprland' | 'x11' | 'unsupported'; windows: OpenWindow[] }

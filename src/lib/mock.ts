@@ -8,6 +8,7 @@ import type {
   LayerState,
   MacroStep,
   Mod,
+  OpenWindows,
   Profile,
   Settings,
   Snapshot,
@@ -37,7 +38,14 @@ let status: DeviceStatus = {
   message: null,
 }
 let disconnected = false
-let settings: Settings = { keyTextScale: 1, hudTextScale: 1, hudKeySize: 54 }
+let settings: Settings = {
+  keyTextScale: 1,
+  hudTextScale: 1,
+  hudKeySize: 54,
+  keyPressAnimation: true,
+  hudShowMode: 'always',
+  hudApps: [],
+}
 
 if (MOCK_STATE) {
   status = {
@@ -441,6 +449,16 @@ export const mock = {
   },
   onProfileChanged(handler: (payload: Profile) => void): () => void {
     return subscribeTyped('profile://changed', handler)
+  },
+  listOpenWindows(): OpenWindows {
+    return {
+      backend: 'hyprland',
+      windows: [
+        { appClass: 'blender', title: 'Blender — untitled.blend' },
+        { appClass: 'Godot_Engine', title: 'Godot Engine — project' },
+        { appClass: 'kitty', title: 'kitty' },
+      ],
+    }
   },
   macroSummary,
 }

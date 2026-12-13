@@ -53,6 +53,14 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => settingsComposable.settings.value.keyPressAnimation,
+  (enabled) => {
+    document.documentElement.classList.toggle('no-key-anim', !enabled)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

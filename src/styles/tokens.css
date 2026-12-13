@@ -326,6 +326,15 @@ button {
   transform: scale(0.97);
 }
 
+.no-key-anim .keycap {
+  transition: none;
+}
+
+.no-key-anim .keycap.k-pressed {
+  transform: none;
+  box-shadow: 0 0 0 1px var(--kc-acc, var(--accent));
+}
+
 .keycap.k-selected {
   border-color: var(--kc-acc, var(--accent));
   outline: 2px dashed var(--kc-acc, var(--accent));
@@ -484,6 +493,11 @@ button {
 .crossfade-enter-from,
 .crossfade-leave-to {
   opacity: 0;
+}
+
+.no-key-anim .crossfade-enter-active,
+.no-key-anim .crossfade-leave-active {
+  transition: none;
 }
 
 .dialog-backdrop {

@@ -5,10 +5,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::device::worker::{Request, WorkerHandle};
 use crate::keycode;
 use crate::model::{
-    Action, ApplyReport, Change, DeviceStatus, KeyEntry, KeycodeInfo, LayerState, Profile,
-    RebootReport, Settings, Snapshot,
+    Action, ApplyReport, Change, DeviceStatus, KeyEntry, KeycodeInfo, LayerState, OpenWindow,
+    OpenWindows, Profile, RebootReport, Settings, Snapshot,
 };
 use crate::settings::SettingsState;
+use crate::window_watch::WindowWatch;
 
 #[tauri::command]
 pub async fn get_status(worker: State<'_, WorkerHandle>) -> Result<DeviceStatus, String> {
@@ -95,6 +96,7 @@ pub async fn save_settings(
     app: AppHandle,
     state: State<'_, SettingsState>,
     worker: State<'_, WorkerHandle>,
+    watch: State<'_, WindowWatch>,
     settings: Settings,
 ) -> Result<Settings, String> {
     let settings = settings.clamped();
@@ -103,7 +105,8 @@ pub async fn save_settings(
         .app_config_dir()
         .map_err(|error| error.to_string())?;
     crate::settings::save(&dir, &settings).map_err(|error| error.to_string())?;
-    let previous = state.set(settings);
+    let previous = state.set(settings.clone());
+    watch.poke();
     let _ = app.emit("settings://changed", &settings);
     if previous.hud_key_size != settings.hud_key_size {
         if let Ok(Some(snapshot)) = worker.ask(Request::Snapshot).await {
@@ -185,4 +188,28 @@ pub async fn set_hud_visible(app: AppHandle, visible: bool) -> Result<(), String
     } else {
         window.hide().map_err(|error| error.to_string())
     }
+}
+
+#[tauri::command]
+pub async fn list_open_windows(watch: State<'_, WindowWatch>) -> Result<OpenWindows, String> {
+    let backend = watch.backend_name().to_string();
+    let own_pid = std::process::id();
+    let mut seen: Vec<String> = Vec::new();
+    let mut windows: Vec<OpenWindow> = Vec::new();
+    for window in watch.list().map_err(|error| error.to_string())? {
+        if window.pid == own_pid {
+            continue;
+        }
+        let key = window.app_class.to_lowercase();
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        windows.push(OpenWindow {
+            app_class: window.app_class,
+            title: window.title,
+        });
+    }
+    windows.sort_by_key(|window| window.app_class.to_lowercase());
+    Ok(OpenWindows { backend, windows })
 }

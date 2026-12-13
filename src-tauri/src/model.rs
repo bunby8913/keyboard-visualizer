@@ -247,12 +247,24 @@ pub struct RebootReport {
     pub backup_path: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum HudShowMode {
+    #[default]
+    Always,
+    AppFocused,
+    AppVisible,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub key_text_scale: f32,
     pub hud_text_scale: f32,
     pub hud_key_size: u16,
+    pub key_press_animation: bool,
+    pub hud_show_mode: HudShowMode,
+    pub hud_apps: Vec<String>,
 }
 
 impl Default for Settings {
@@ -261,6 +273,9 @@ impl Default for Settings {
             key_text_scale: 1.0,
             hud_text_scale: 1.0,
             hud_key_size: 54,
+            key_press_animation: true,
+            hud_show_mode: HudShowMode::Always,
+            hud_apps: Vec::new(),
         }
     }
 }
@@ -273,14 +288,53 @@ fn clamp_scale(value: f32) -> f32 {
     }
 }
 
+fn normalize_hud_apps(apps: Vec<String>) -> Vec<String> {
+    let mut normalized = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for app in apps {
+        let trimmed = app.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let app: String = trimmed.chars().take(64).collect();
+        let key = app.to_lowercase();
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        normalized.push(app);
+        if normalized.len() >= 32 {
+            break;
+        }
+    }
+    normalized
+}
+
 impl Settings {
     pub fn clamped(self) -> Self {
         Self {
             key_text_scale: clamp_scale(self.key_text_scale),
             hud_text_scale: clamp_scale(self.hud_text_scale),
             hud_key_size: self.hud_key_size.clamp(40, 96),
+            key_press_animation: self.key_press_animation,
+            hud_show_mode: self.hud_show_mode,
+            hud_apps: normalize_hud_apps(self.hud_apps),
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenWindows {
+    pub backend: String,
+    pub windows: Vec<OpenWindow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenWindow {
+    pub app_class: String,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -585,7 +639,14 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_value(Settings::default()).unwrap(),
-            json!({"keyTextScale": 1.0, "hudTextScale": 1.0, "hudKeySize": 54})
+            json!({
+                "keyTextScale": 1.0,
+                "hudTextScale": 1.0,
+                "hudKeySize": 54,
+                "keyPressAnimation": true,
+                "hudShowMode": "always",
+                "hudApps": []
+            })
         );
     }
 

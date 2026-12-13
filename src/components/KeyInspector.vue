@@ -69,7 +69,7 @@ function setAction(action: Action): void {
   draft.setKey(props.layer, props.row, props.col, action)
 }
 
-const EDITOR_GROUPS: KeyGroup[] = ['letter', 'number', 'function', 'navigation', 'editing', 'symbol', 'numpad', 'international', 'special', 'system']
+const EDITOR_GROUPS: KeyGroup[] = ['letter', 'number', 'function', 'navigation', 'editing', 'symbol', 'modifier', 'numpad', 'international', 'special', 'system']
 
 const sMods = ref<Mod[]>([])
 const sRight = ref(false)
@@ -247,7 +247,7 @@ const rawLine = computed(() => {
 
     <div v-if="chip === 'key'" class="panel on">
       <KeyPicker :groups="EDITOR_GROUPS" :model-value="null" @select="setAction({ kind: 'key', code: $event })" />
-      <div class="pnote">Plain keycode, no modifiers</div>
+      <div class="pnote">One key, including standalone modifiers</div>
     </div>
 
     <div v-else-if="chip === 'shortcut'" class="panel on">
