@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeAction } from './labels'
+import { resolveCompactIcon, resolveIcon } from './icons'
 import { fixtureProfile, fixtureSnapshot, minipegSnapshot } from './fixture'
 import type { KeyEntry, Mod } from './types'
 import type { DescribeCtx } from './labels'
@@ -52,6 +53,7 @@ describe('describeAction on the kowgary16 fixture', () => {
     const d = describeAction(entryAt(0, 1, 0), ctx('mac', 0, 1, 0))
     expect(d.kind).toBe('macro')
     expect(d.label).toBe('Macro 0')
+    expect(d.compactLabel).toBe('M0')
     expect(d.sub).toBe('⌘⌥3')
     const linux = describeAction(entryAt(0, 1, 0), ctx('linux', 0, 1, 0))
     expect(linux.sub).toBe('Super+Alt+3')
@@ -83,6 +85,9 @@ describe('describeAction on the kowgary16 fixture', () => {
     expect(d.label).toBe('Go to Base')
     expect(d.sub).toBe('TO(0)')
     expect(d.icon).toBe('layers')
+    expect(d.compactLabel).toBe('TO0')
+    // The shared auto layers icon stays out of compact keys.
+    expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).toBeNull()
   })
 
   it('describes empty and transparent entries', () => {
@@ -115,6 +120,7 @@ describe('describeAction on the kowgary16 fixture', () => {
     const withName = { ...profile, macroNames: { '0': 'Screenshot desktop' } }
     const d = describeAction(entryAt(0, 1, 0), { os: 'mac', snapshot, profile: withName, layer: 0, row: 1, col: 0 })
     expect(d.label).toBe('Screenshot desktop')
+    expect(d.compactLabel).toBeUndefined()
   })
 })
 
@@ -239,5 +245,153 @@ describe('compact labels for full keyboards', () => {
     const to2 = snap.keymap[0][3][11]
     expect(to2.raw).toBe(0x5202)
     expect(to2.action).toEqual({ kind: 'layer', op: 'TO', layer: 2 })
+  })
+})
+
+describe('compact icon mapping', () => {
+  function keyEntry(code: string): KeyEntry {
+    return { raw: 0, qmk: code, action: { kind: 'key', code } }
+  }
+
+  function shortcutEntry(mods: Mod[], code: string): KeyEntry {
+    return { raw: 0, qmk: '', action: { kind: 'shortcut', mods: { mods, right: false }, code } }
+  }
+
+  function describe(entry: KeyEntry, os: 'mac' | 'linux', p: typeof profile | null = null) {
+    return describeAction(entry, { os, snapshot, profile: p, layer: 0, row: 0, col: 0 })
+  }
+
+  it('maps plain keys with a recognizable symbol to that symbol', () => {
+    const cases: [string, string][] = [
+      ['KC_ENTER', 'corner-down-left'],
+      ['KC_BSPACE', 'delete'],
+      ['KC_LEFT', 'arrow-left'],
+      ['KC_RIGHT', 'arrow-right'],
+      ['KC_UP', 'arrow-up'],
+      ['KC_DOWN', 'arrow-down'],
+      ['KC_HOME', 'home'],
+      ['KC_LGUI', 'command'],
+    ]
+    for (const [code, icon] of cases) {
+      for (const os of ['mac', 'linux'] as const) {
+        const d = describe(keyEntry(code), os)
+        expect(d.icon).toBe(icon)
+        expect(resolveIcon(d.icon)).not.toBeNull()
+        expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).not.toBeNull()
+      }
+    }
+  })
+
+  it('keeps the label for plain keys with no clear symbol', () => {
+    for (const code of ['KC_TAB', 'KC_ESCAPE', 'KC_CAPSLOCK', 'KC_PGUP', 'KC_DELETE', 'KC_SPACE']) {
+      const d = describe(keyEntry(code), 'linux')
+      expect(d.icon).toBeNull()
+      expect(d.label).not.toBe('—')
+    }
+  })
+
+  it('maps media keys to transport symbols that resolve', () => {
+    const cases: [string, string][] = [
+      ['KC_MPLY', 'play'],
+      ['KC_MNXT', 'skip-forward'],
+      ['KC_MPRV', 'skip-back'],
+      ['KC_MSTP', 'square'],
+      ['KC_VOLU', 'volume-2'],
+      ['KC_VOLD', 'volume-1'],
+      ['KC_MUTE', 'volume-x'],
+      ['KC_BRIU', 'sun'],
+      ['KC_BRID', 'sun-dim'],
+    ]
+    for (const [code, icon] of cases) {
+      const d = describe(keyEntry(code), 'linux')
+      expect(d.kind).toBe('media')
+      expect(d.icon).toBe(icon)
+      expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).not.toBeNull()
+    }
+  })
+
+  it('keeps the shared mouse pointer out of compact keys', () => {
+    const d = describe(keyEntry('KC_MS_U'), 'linux')
+    expect(d.icon).toBe('mouse-pointer-2')
+    expect(resolveIcon(d.icon)).not.toBeNull()
+    expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).toBeNull()
+    expect(d.label).toBe('Mouse ↑')
+  })
+
+  it('maps redo, new tab, and close tab shortcuts to resolving icons', () => {
+    const redoLinux = describe(shortcutEntry(['ctrl', 'shift'], 'KC_Z'), 'linux')
+    expect(redoLinux.label).toBe('Redo')
+    expect(redoLinux.icon).toBe('redo-2')
+    expect(resolveCompactIcon(redoLinux.icon)).not.toBeNull()
+
+    const redoMac = describe(shortcutEntry(['shift', 'gui'], 'KC_Z'), 'mac')
+    expect(redoMac.icon).toBe('redo-2')
+
+    for (const os of ['mac', 'linux'] as const) {
+      const mod: Mod = os === 'mac' ? 'gui' : 'ctrl'
+      const newTab = describe(shortcutEntry([mod], 'KC_T'), os)
+      expect(newTab.icon).toBe('plus')
+      const closeTab = describe(shortcutEntry([mod], 'KC_W'), os)
+      expect(closeTab.icon).toBe('x')
+    }
+  })
+
+  it('marks a profile icon as custom so it wins in compact keys', () => {
+    const withIcon = { ...profile, keys: { '0:0,0': { label: 'Mouse', icon: 'mouse-pointer-2', raw: 0x1806 } } }
+    const d = describe(entryAt(0, 0, 0), 'mac', withIcon)
+    expect(d.icon).toBe('mouse-pointer-2')
+    expect(d.iconCustom).toBe(true)
+    expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).not.toBeNull()
+
+    const plain = describe(entryAt(0, 0, 0), 'mac', profile)
+    expect(plain.iconCustom).toBeFalsy()
+    expect(plain.icon).toBe('copy')
+  })
+
+  it('falls back to the label for an unknown custom icon', () => {
+    const withBadIcon = { ...profile, keys: { '0:0,0': { label: 'Copy', icon: 'not-a-real-icon', raw: 0x1806 } } }
+    const d = describe(entryAt(0, 0, 0), 'mac', withBadIcon)
+    expect(d.iconCustom).toBe(true)
+    expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).toBeNull()
+    expect(d.label).toBe('Copy')
+  })
+
+  it('gives layer keys a short op and target label for compact keys', () => {
+    const moEntry: KeyEntry = { raw: 0x5221, qmk: 'MO(1)', action: { kind: 'layer', op: 'MO', layer: 1 } }
+    const mo = describe(moEntry, 'mac')
+    expect(mo.label).toBe('Hold → Layer 1')
+    expect(mo.compactLabel).toBe('MO1')
+    expect(mo.icon).toBe('layers')
+    expect(resolveCompactIcon(mo.icon, mo.iconCustom ?? false)).toBeNull()
+
+    const toEntry: KeyEntry = { raw: 0x5202, qmk: 'TO(2)', action: { kind: 'layer', op: 'TO', layer: 2 } }
+    const to = describe(toEntry, 'mac')
+    expect(to.compactLabel).toBe('TO2')
+    expect(to.compactLabel).not.toBe(mo.compactLabel)
+
+    const lmEntry: KeyEntry = {
+      raw: 0,
+      qmk: 'LM(1)',
+      action: { kind: 'layerMod', layer: 1, mods: { mods: ['ctrl'], right: false } },
+    }
+    const lm = describe(lmEntry, 'linux')
+    expect(lm.compactLabel).toBe('LM1')
+    expect(resolveCompactIcon(lm.icon, lm.iconCustom ?? false)).toBeNull()
+  })
+
+  it('lets a custom layers icon win over the short layer text', () => {
+    const moEntry: KeyEntry = { raw: 0x5221, qmk: 'MO(1)', action: { kind: 'layer', op: 'MO', layer: 1 } }
+    const withIcon = { ...profile, keys: { '0:0,0': { label: null, icon: 'layers', raw: 0x5221 } } }
+    const d = describe(moEntry, 'mac', withIcon)
+    expect(d.icon).toBe('layers')
+    expect(d.iconCustom).toBe(true)
+    expect(resolveCompactIcon(d.icon, d.iconCustom ?? false)).not.toBeNull()
+  })
+
+  it('lets a custom label replace the short compact layer text', () => {
+    const withLabel = { ...profile, keys: { '1:3,3': { label: 'Home base', icon: null, raw: 0x5200 } } }
+    const d = describeAction(entryAt(1, 3, 3), { os: 'mac', snapshot, profile: withLabel, layer: 1, row: 3, col: 3 })
+    expect(d.label).toBe('Home base')
+    expect(d.compactLabel).toBeUndefined()
   })
 })

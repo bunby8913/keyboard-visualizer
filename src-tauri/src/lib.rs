@@ -1,4 +1,5 @@
 mod apply;
+mod audio;
 mod commands;
 pub mod device;
 pub mod keycode;

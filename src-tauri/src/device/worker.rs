@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
 use crate::apply::{self, PlanOp, RunOutcome};
+use crate::audio::KeySoundPlayer;
 use crate::device::{hid, is_transport_error, read_snapshot};
 use crate::layer::{self, LayerEngine};
 use crate::model::{
@@ -178,6 +179,7 @@ struct Worker {
     next_unlock: Instant,
     next_heartbeat: Instant,
     last_keys: Vec<(u8, u8)>,
+    sounds: KeySoundPlayer,
     last_layer: Option<LayerState>,
     search_message: Option<String>,
 }
@@ -198,6 +200,14 @@ fn searching_with_message(message: Option<String>) -> DeviceStatus {
         message,
         ..searching_status()
     }
+}
+
+fn newly_pressed(pressed: &[(u8, u8)], previous: &[(u8, u8)]) -> Vec<(u8, u8)> {
+    pressed
+        .iter()
+        .copied()
+        .filter(|key| !previous.contains(key))
+        .collect()
 }
 
 fn heartbeat_unlocked(already_unlocked: bool, status: &UnlockStatus) -> bool {
@@ -234,6 +244,7 @@ impl Worker {
             next_unlock: Instant::now(),
             next_heartbeat: Instant::now(),
             last_keys: Vec::new(),
+            sounds: KeySoundPlayer::new(),
             last_layer: None,
             search_message: None,
         }
@@ -573,6 +584,20 @@ impl Worker {
         self.adopt_profile();
     }
 
+    fn play_key_sounds(&self, fresh: &[(u8, u8)], cols: u8) {
+        if fresh.is_empty() {
+            return;
+        }
+        let Some(state) = self.app.try_state::<crate::settings::SettingsState>() else {
+            return;
+        };
+        let settings = state.get();
+        if !settings.key_sounds || settings.key_sound_volume == 0 {
+            return;
+        }
+        self.sounds.play(fresh, cols, settings.key_sound_volume);
+    }
+
     fn poll_matrix(&mut self, now: Instant) {
         let firmware = self.conn.as_ref().is_some_and(|conn| conn.padlet_firmware);
         let pressed = {
@@ -595,14 +620,18 @@ impl Worker {
 
         let previous = self.last_keys.clone();
         if pressed != previous {
+            let fresh = newly_pressed(&pressed, &previous);
+            let cols = self
+                .conn
+                .as_ref()
+                .map(|conn| conn.snapshot.cols)
+                .unwrap_or(4);
             if !firmware {
-                for key in &pressed {
-                    if !previous.contains(key) {
-                        let Some(conn) = &self.conn else {
-                            return;
-                        };
-                        self.engine.press(key.0, key.1, now, &conn.snapshot.keymap);
-                    }
+                for key in &fresh {
+                    let Some(conn) = &self.conn else {
+                        return;
+                    };
+                    self.engine.press(key.0, key.1, now, &conn.snapshot.keymap);
                 }
                 for key in &previous {
                     if !pressed.contains(key) {
@@ -610,6 +639,7 @@ impl Worker {
                     }
                 }
             }
+            self.play_key_sounds(&fresh, cols);
             self.last_keys = pressed.clone();
             self.emit("device://keys", &PressedKeys { keys: pressed });
         }
@@ -1061,6 +1091,16 @@ impl Worker {
 mod tests {
     use super::*;
     use crate::vial::mock::MockDevice;
+
+    #[test]
+    fn press_transitions_report_only_new_keys() {
+        assert_eq!(newly_pressed(&[(0, 0)], &[]), vec![(0, 0)]);
+        assert!(newly_pressed(&[(0, 0)], &[(0, 0)]).is_empty());
+        assert_eq!(newly_pressed(&[(0, 1)], &[(0, 0)]), vec![(0, 1)]);
+        assert_eq!(newly_pressed(&[(0, 0), (1, 2)], &[(0, 0)]), vec![(1, 2)]);
+        assert!(newly_pressed(&[], &[(0, 0)]).is_empty());
+        assert_eq!(newly_pressed(&[(2, 1), (0, 3)], &[(0, 3)]), vec![(2, 1)]);
+    }
 
     #[test]
     fn heartbeat_notices_unlock_performed_elsewhere() {

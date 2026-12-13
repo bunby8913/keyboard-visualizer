@@ -198,10 +198,6 @@ async function startResize(): Promise<void> {
   gap: 6px;
 }
 
-.hud-grid-stage :deep(.keycap) {
-  border-radius: 9px;
-}
-
 .hud-grip {
   position: absolute;
   bottom: 2px;

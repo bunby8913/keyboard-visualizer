@@ -50,6 +50,15 @@ function setKeyPressAnimation(event: Event): void {
   update({ keyPressAnimation: (event.target as HTMLInputElement).checked })
 }
 
+function setKeySounds(event: Event): void {
+  update({ keySounds: (event.target as HTMLInputElement).checked })
+}
+
+function setKeySoundVolume(event: Event): void {
+  const value = Math.round(Number((event.target as HTMLInputElement).value))
+  update({ keySoundVolume: Math.min(100, Math.max(0, value)) })
+}
+
 function setHudShowMode(event: Event): void {
   update({ hudShowMode: (event.target as HTMLSelectElement).value as HudShowMode })
 }
@@ -84,7 +93,7 @@ function refreshWindows(): void {
 }
 
 function resetDefaults(): void {
-  update({ keyTextScale: 1, hudTextScale: 1, hudKeySize: 54, keyPressAnimation: true, hudShowMode: 'always', hudApps: [] })
+  update({ keyTextScale: 1, hudTextScale: 1, hudKeySize: 54, keyPressAnimation: true, keySounds: false, keySoundVolume: 35, hudShowMode: 'always', hudApps: [] })
 }
 
 function onKeydown(e: KeyboardEvent): void {
@@ -94,7 +103,7 @@ function onKeydown(e: KeyboardEvent): void {
     return
   }
   if (e.key === 'Tab') {
-    const focusables = rootEl.value?.querySelectorAll<HTMLElement>('input, button, select')
+    const focusables = rootEl.value?.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled), select:not(:disabled)')
     if (!focusables || focusables.length === 0) return
     e.preventDefault()
     const list = Array.from(focusables)
@@ -183,6 +192,34 @@ onBeforeUnmount(() => {
       >
     </div>
 
+    <div class="spop-toggle">
+      <span class="spop-label">Key sounds</span>
+      <input
+        type="checkbox"
+        role="switch"
+        class="spop-switch"
+        :checked="settings.keySounds"
+        aria-label="Key sounds"
+        @change="setKeySounds"
+      >
+    </div>
+
+    <label class="spop-row">
+      <span class="spop-label">Key sound volume</span>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        :value="settings.keySoundVolume"
+        :disabled="!settings.keySounds"
+        aria-label="Key sound volume"
+        :aria-valuetext="`${settings.keySoundVolume} percent`"
+        @input="setKeySoundVolume"
+      >
+      <span class="spop-value">{{ settings.keySoundVolume }} %</span>
+    </label>
+
     <div class="spop-section">
       <span class="spop-label">HUD visibility</span>
       <label class="spop-select-row">
@@ -259,7 +296,7 @@ onBeforeUnmount(() => {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  width: 320px;
+  width: min(320px, calc(100vw - 24px));
   max-height: calc(100vh - 80px);
   overflow-y: auto;
   background: var(--surface-2);
@@ -300,7 +337,13 @@ onBeforeUnmount(() => {
 
 input[type='range'] {
   width: 100%;
+  min-width: 0;
   accent-color: var(--accent);
+}
+
+input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .spop-toggle {
@@ -457,5 +500,21 @@ select {
 .spop-foot {
   display: flex;
   justify-content: flex-end;
+}
+
+@media (max-width: 360px) {
+  .spop {
+    padding: 10px;
+  }
+
+  .spop-row {
+    grid-template-columns: 76px minmax(0, 1fr) 44px;
+    gap: 6px;
+  }
+
+  .spop-select-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 6px;
+  }
 }
 </style>

@@ -7,6 +7,8 @@ const DEFAULTS: Settings = {
   hudTextScale: 1,
   hudKeySize: 54,
   keyPressAnimation: true,
+  keySounds: false,
+  keySoundVolume: 35,
   hudShowMode: 'always',
   hudApps: [],
 }
@@ -20,9 +22,9 @@ export function useSettings() {
   function init(): Promise<void> {
     if (initPromise) return initPromise
     initPromise = (async () => {
-      settings.value = await getSettings()
+      settings.value = { ...DEFAULTS, ...(await getSettings()) }
       await onEvent('settings://changed', (payload) => {
-        settings.value = payload
+        settings.value = { ...DEFAULTS, ...payload }
       })
     })()
     return initPromise

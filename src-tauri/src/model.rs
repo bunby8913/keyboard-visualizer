@@ -263,6 +263,8 @@ pub struct Settings {
     pub hud_text_scale: f32,
     pub hud_key_size: u16,
     pub key_press_animation: bool,
+    pub key_sounds: bool,
+    pub key_sound_volume: u16,
     pub hud_show_mode: HudShowMode,
     pub hud_apps: Vec<String>,
 }
@@ -274,6 +276,8 @@ impl Default for Settings {
             hud_text_scale: 1.0,
             hud_key_size: 54,
             key_press_animation: true,
+            key_sounds: false,
+            key_sound_volume: 35,
             hud_show_mode: HudShowMode::Always,
             hud_apps: Vec::new(),
         }
@@ -317,6 +321,8 @@ impl Settings {
             hud_text_scale: clamp_scale(self.hud_text_scale),
             hud_key_size: self.hud_key_size.clamp(40, 96),
             key_press_animation: self.key_press_animation,
+            key_sounds: self.key_sounds,
+            key_sound_volume: self.key_sound_volume.clamp(0, 100),
             hud_show_mode: self.hud_show_mode,
             hud_apps: normalize_hud_apps(self.hud_apps),
         }
@@ -644,6 +650,8 @@ mod tests {
                 "hudTextScale": 1.0,
                 "hudKeySize": 54,
                 "keyPressAnimation": true,
+                "keySounds": false,
+                "keySoundVolume": 35,
                 "hudShowMode": "always",
                 "hudApps": []
             })

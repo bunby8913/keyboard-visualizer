@@ -43,6 +43,8 @@ let settings: Settings = {
   hudTextScale: 1,
   hudKeySize: 54,
   keyPressAnimation: true,
+  keySounds: false,
+  keySoundVolume: 35,
   hudShowMode: 'always',
   hudApps: [],
 }

@@ -65,6 +65,8 @@ mod tests {
         assert_eq!(settings.hud_text_scale, 1.0);
         assert_eq!(settings.hud_key_size, 54);
         assert!(settings.key_press_animation);
+        assert!(!settings.key_sounds);
+        assert_eq!(settings.key_sound_volume, 35);
         assert_eq!(settings.hud_show_mode, HudShowMode::Always);
         assert!(settings.hud_apps.is_empty());
         assert_eq!(settings.clone().clamped(), settings);
@@ -103,6 +105,46 @@ mod tests {
         .clamped();
         assert_eq!(invalid.key_text_scale, 1.0);
         assert_eq!(invalid.hud_text_scale, 1.0);
+
+        let muted = Settings {
+            key_sound_volume: 0,
+            ..Settings::default()
+        }
+        .clamped();
+        assert_eq!(muted.key_sound_volume, 0);
+        let loud = Settings {
+            key_sounds: true,
+            key_sound_volume: 250,
+            ..Settings::default()
+        }
+        .clamped();
+        assert!(loud.key_sounds);
+        assert_eq!(loud.key_sound_volume, 100);
+    }
+
+    #[test]
+    fn key_sound_fields_use_camel_case_and_clamp_on_load() {
+        let settings = Settings {
+            key_sounds: true,
+            key_sound_volume: 80,
+            ..Settings::default()
+        };
+        let value = serde_json::to_value(&settings).unwrap();
+        assert_eq!(value["keySounds"], true);
+        assert_eq!(value["keySoundVolume"], 80);
+        let parsed: Settings = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed, settings);
+
+        let dir = temp_dir("key-sounds");
+        fs::write(
+            dir.join(SETTINGS_FILE),
+            r#"{"keySounds": true, "keySoundVolume": 250}"#,
+        )
+        .unwrap();
+        let loaded = load(&dir);
+        assert!(loaded.key_sounds);
+        assert_eq!(loaded.key_sound_volume, 100);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -145,6 +187,8 @@ mod tests {
         assert_eq!(parsed.hud_text_scale, 1.0);
         assert_eq!(parsed.hud_key_size, 54);
         assert!(parsed.key_press_animation);
+        assert!(!parsed.key_sounds);
+        assert_eq!(parsed.key_sound_volume, 35);
         assert_eq!(parsed.hud_show_mode, HudShowMode::Always);
         assert!(parsed.hud_apps.is_empty());
         let _ = fs::remove_dir_all(&dir);
@@ -163,6 +207,8 @@ mod tests {
         assert_eq!(parsed.hud_text_scale, 1.2);
         assert_eq!(parsed.hud_key_size, 60);
         assert!(parsed.key_press_animation);
+        assert!(!parsed.key_sounds);
+        assert_eq!(parsed.key_sound_volume, 35);
         assert_eq!(parsed.hud_show_mode, HudShowMode::Always);
         assert!(parsed.hud_apps.is_empty());
         let _ = fs::remove_dir_all(&dir);
@@ -176,6 +222,8 @@ mod tests {
             hud_text_scale: 1.6,
             hud_key_size: 72,
             key_press_animation: false,
+            key_sounds: true,
+            key_sound_volume: 80,
             hud_show_mode: HudShowMode::AppVisible,
             hud_apps: vec!["blender".to_string(), "godot".to_string()],
         }

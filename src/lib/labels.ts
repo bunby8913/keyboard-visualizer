@@ -30,6 +30,10 @@ export interface KeyDescription {
   label: string
   sub: string
   icon: string | null
+  /** True when a profile key meta set the icon. Custom icons win in compact keys. */
+  iconCustom?: boolean
+  /** Short text for compact keys, e.g. MO1, TO2, or M0. The full label stays in title/aria. */
+  compactLabel?: string
 }
 
 const MOD_ORDER: Mod[] = ['ctrl', 'alt', 'shift', 'gui']
@@ -181,8 +185,8 @@ const FRIENDLY: Record<Os, Record<string, [string, string | null]>> = {
     'gui|KC_A': ['Select all', null],
     'gui|KC_S': ['Save', 'save'],
     'gui|KC_F': ['Find', 'search'],
-    'gui|KC_T': ['New tab', null],
-    'gui|KC_W': ['Close tab', null],
+    'gui|KC_T': ['New tab', 'plus'],
+    'gui|KC_W': ['Close tab', 'x'],
     'gui|KC_Q': ['Quit', null],
     'gui|KC_ENTER': ['Send', 'corner-down-left'],
     'shift+gui|KC_3': ['Screenshot', 'camera'],
@@ -198,8 +202,8 @@ const FRIENDLY: Record<Os, Record<string, [string, string | null]>> = {
     'ctrl|KC_A': ['Select all', null],
     'ctrl|KC_S': ['Save', 'save'],
     'ctrl|KC_F': ['Find', 'search'],
-    'ctrl|KC_T': ['New tab', null],
-    'ctrl|KC_W': ['Close tab', null],
+    'ctrl|KC_T': ['New tab', 'plus'],
+    'ctrl|KC_W': ['Close tab', 'x'],
     'ctrl|KC_Q': ['Quit', null],
     'ctrl|KC_ENTER': ['Send', 'corner-down-left'],
   },
@@ -214,7 +218,22 @@ const MEDIA_ICONS: Record<string, string> = {
   KC_VOLD: 'volume-1',
   KC_MUTE: 'volume-x',
   KC_BRIU: 'sun',
-  KC_BRID: 'moon',
+  KC_BRID: 'sun-dim',
+}
+
+/*
+ * Plain keys with a symbol that identifies the key on its own.
+ * Ambiguous keys (Tab, Esc, Caps, PgUp, Del, ...) keep null and
+ * show the label in compact keys.
+ */
+const KEY_ICONS: Record<string, string> = {
+  KC_ENTER: 'corner-down-left',
+  KC_BSPACE: 'delete',
+  KC_LEFT: 'arrow-left',
+  KC_RIGHT: 'arrow-right',
+  KC_UP: 'arrow-up',
+  KC_DOWN: 'arrow-down',
+  KC_HOME: 'home',
 }
 
 const LAYER_LABELS: Record<string, (name: string) => string> = {
@@ -280,7 +299,7 @@ function describeKey(action: Extract<Action, { kind: 'key' }>, os: Os): KeyDescr
     return { kind: 'key', label: keypad, sub: 'keypad', icon: null }
   }
   const macSub = os === 'mac' ? MAC_KEY_SUBS[code] : undefined
-  return { kind: 'key', label: fallbackLabel(code, os), sub: macSub ?? '', icon: null }
+  return { kind: 'key', label: fallbackLabel(code, os), sub: macSub ?? '', icon: KEY_ICONS[code] ?? null }
 }
 
 function describeShortcut(action: Extract<Action, { kind: 'shortcut' | 'modTap' }>, os: Os): KeyDescription {
@@ -358,7 +377,13 @@ function describeBase(entry: KeyEntry, ctx: Os | DescribeCtx, snapshot: Snapshot
     case 'layer': {
       const name = profile?.layers[action.layer]?.name ?? `Layer ${action.layer}`
       const formatter = LAYER_LABELS[action.op]
-      return { kind: 'layer', label: formatter(name), sub: `${action.op}(${action.layer})`, icon: 'layers' }
+      return {
+        kind: 'layer',
+        label: formatter(name),
+        sub: `${action.op}(${action.layer})`,
+        icon: 'layers',
+        compactLabel: `${action.op}${action.layer}`,
+      }
     }
     case 'layerTap': {
       const name = profile?.layers[action.layer]?.name ?? `Layer ${action.layer}`
@@ -367,17 +392,36 @@ function describeBase(entry: KeyEntry, ctx: Os | DescribeCtx, snapshot: Snapshot
     case 'layerMod': {
       const name = profile?.layers[action.layer]?.name ?? `Layer ${action.layer}`
       const modsGlyphs = os === 'mac' ? macModsGlyphs(action.mods.mods) : linuxModsText(action.mods.mods, action.mods.right)
-      return { kind: 'layer', label: `Hold → ${name}`, sub: `LM(${action.layer}) ${modsGlyphs}`.trim(), icon: 'layers' }
+      return {
+        kind: 'layer',
+        label: `Hold → ${name}`,
+        sub: `LM(${action.layer}) ${modsGlyphs}`.trim(),
+        icon: 'layers',
+        compactLabel: `LM${action.layer}`,
+      }
     }
     case 'macro': {
-      const label = profile?.macroNames[String(action.index)] ?? `Macro ${action.index}`
-      return { kind: 'macro', label, sub: summarizeMacro(snapshot?.macros[action.index], os), icon: null }
+      const customName = profile?.macroNames[String(action.index)]
+      const label = customName ?? `Macro ${action.index}`
+      return {
+        kind: 'macro',
+        label,
+        sub: summarizeMacro(snapshot?.macros[action.index], os),
+        icon: null,
+        compactLabel: customName ? undefined : `M${action.index}`,
+      }
     }
     case 'tapDance': {
       const td = snapshot?.tapDances[action.index]
       if (!td) return { kind: 'tapDance', label: `Tap-dance ${action.index}`, sub: '', icon: null }
       const inner = describeBase(td.onTap, os, snapshot, profile)
-      return { kind: 'tapDance', label: inner.label, sub: `tap-dance ${action.index}`, icon: inner.icon }
+      return {
+        kind: 'tapDance',
+        label: inner.label,
+        sub: `tap-dance ${action.index}`,
+        icon: inner.icon,
+        compactLabel: inner.compactLabel,
+      }
     }
     case 'raw':
       return { kind: 'other', label: `0x${action.value.toString(16).toUpperCase().padStart(4, '0')}`, sub: 'raw', icon: null }
@@ -401,6 +445,9 @@ export function describeAction(entry: KeyEntry, ctx: DescribeCtx): KeyDescriptio
       ...base,
       label: meta.label ?? base.label,
       icon: meta.icon ?? base.icon,
+      iconCustom: meta.icon ? true : base.iconCustom,
+      // A custom label replaces the short compact text too.
+      compactLabel: meta.label ? undefined : base.compactLabel,
     }
   }
   return base

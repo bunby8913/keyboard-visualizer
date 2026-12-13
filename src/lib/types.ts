@@ -113,6 +113,8 @@ export interface Settings {
   hudTextScale: number
   hudKeySize: number
   keyPressAnimation: boolean
+  keySounds: boolean
+  keySoundVolume: number
   hudShowMode: HudShowMode
   hudApps: string[]
 }
